@@ -27,7 +27,7 @@ jbang bigjarbang@kotselidis/big-jar-bang
 
 When it is ready, the terminal says so: open http://localhost:8150. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
-The narrator's voice is a download of 164 MB, when you start a story for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs a moment to prepare each story, but only once.
+The narrator's voice is a download of 164 MB, when you start a story for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare each story, but only once.
 
 In a clone of this repository, `./run.sh` builds with Maven instead, and runs the tests. `PORT` changes the port, and `GPU_MEMORY` how much GPU memory the picture may use at most (2GB).
 

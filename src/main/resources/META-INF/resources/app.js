@@ -108,7 +108,7 @@ function speak(key) {
     narrator.play().catch(e => { if (e.name === 'NotAllowedError') say('Your browser blocked the voice. Allow sound for this page.') })
   }
   const left = narrator.paused || narrator.ended ? 0 : (narrator.duration || 8) - narrator.currentTime
-  if (left > 0) later = setTimeout(begin, Math.min(left + 0.2, 3) * 1000) // a line that began late may end
+  if (left > 0) later = setTimeout(begin, Math.min(left + 0.2, 8) * 1000) // a line that began late may end
   else begin()
 }
 

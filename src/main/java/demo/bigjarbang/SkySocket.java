@@ -4,12 +4,14 @@ import io.quarkus.websockets.next.CloseReason;
 import io.quarkus.websockets.next.OnClose;
 import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.OnTextMessage;
+import io.quarkus.websockets.next.UserData;
 import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
 import io.vertx.core.buffer.Buffer;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -37,11 +39,14 @@ public class SkySocket {
     @Inject
     Narrator narrator;
 
+    private static final UserData.TypedKey<ReentrantLock> TURN = new UserData.TypedKey<>("turn");
+
     private final AtomicInteger turns = new AtomicInteger();
     private volatile WebSocketConnection page;
 
     @OnOpen
     void open(WebSocketConnection next) {
+        next.userData().put(TURN, new ReentrantLock());
         var before = page;
         page = next;
         if (before != null && before.isOpen()) {
@@ -121,21 +126,26 @@ public class SkySocket {
 
     private void send(WebSocketConnection to, News news) {
         if (to.isOpen()) {
-            try {
-                to.sendTextAndAwait(json.writeValueAsString(news));
-            } catch (RuntimeException e) { // the page left just now
-                LOG.debug("Nobody is there", e);
-            }
+            alone(to, () -> to.sendTextAndAwait(json.writeValueAsString(news)));
         }
     }
 
     /** Words and pixels in one message, so that a name is never next to the wrong picture: length of the words, the words, the pixels. */
     private void show(WebSocketConnection to, Universe.Picture picture) {
         byte[] words = json.writeValueAsBytes(picture.scene());
+        alone(to, () -> to.sendBinaryAndAwait(Buffer.buffer(4 + words.length + picture.pixels().length).appendInt(words.length).appendBytes(words).appendBytes(picture.pixels())));
+    }
+
+    /** A picture goes out in many pieces, and no other message may get between them. */
+    private static void alone(WebSocketConnection to, Runnable message) {
+        var turn = to.userData().get(TURN);
+        turn.lock();
         try {
-            to.sendBinaryAndAwait(Buffer.buffer(4 + words.length + picture.pixels().length).appendInt(words.length).appendBytes(words).appendBytes(picture.pixels()));
+            message.run();
         } catch (RuntimeException e) { // the page left just now
             LOG.debug("Nobody is there", e);
+        } finally {
+            turn.unlock();
         }
     }
 }

@@ -266,8 +266,10 @@ public class Narrator {
                 for (int n; (n = in.read(piece)) >= 0;) {
                     out.write(piece, 0, n);
                     digest.update(piece, 0, n);
+                    if (have >> 20 != have + n >> 20) {
+                        news.accept("The narrator's voice is on its way: " + (have + n >> 20) + " of " + all + " MB. Only the first time.");
+                    }
                     have += n;
-                    news.accept("The narrator's voice is on its way: " + (have >> 20) + " of " + all + " MB. Only the first time.");
                 }
             }
             if (!HexFormat.of().formatHex(digest.digest()).equals(sha256)) {

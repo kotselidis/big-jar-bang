@@ -1,5 +1,6 @@
 ///usr/bin/env -S -u TORNADOVM_HOME jbang "$0" "$@" ; exit $?
 //JAVA 25+
+//MAIN demo.bigjarbang.Main
 //DESCRIPTION The first milliseconds of a JVM as a universe, with your method as a star. Quarkus, TornadoVM
 //DEPS io.quarkus:quarkus-bom:4.0.1@pom
 //DEPS io.quarkus:quarkus-jackson
