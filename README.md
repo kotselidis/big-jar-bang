@@ -104,3 +104,7 @@ These are from one run each, while other programs were busy too. In other runs, 
 ## Credits
 
 [TornadoVM](https://github.com/beehive-lab/TornadoVM) runs Java on the GPU, [Quarkus](https://quarkus.io) serves the page, and [jinfer](https://github.com/qxoticai/qxotic) runs [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech network with 82 million parameters under the Apache License 2.0. The narrator is a synthetic voice.
+
+## License
+
+[Apache License 2.0](LICENSE). The libraries and the voice have their own licenses.
