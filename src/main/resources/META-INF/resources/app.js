@@ -49,6 +49,7 @@ function show(bytes) {
   label(scene.labels)
   running = scene.running
   guest(scene.visit)
+  inside(editing ? null : scene.inside) // the start page is for a new method
   busy(scene.load, scene.narrator)
   arrange()
   if (!running) return
@@ -69,6 +70,44 @@ function show(bytes) {
   for (const b of $('moments').children) b.disabled = !scene.free
   numbers(scene.result)
 }
+
+// ---- the bits of one object
+let deep = null, cells = [], over = -1
+const INKS = { l: '#ff8a5e', a: '#ff6fb8', h: '#6fb4ff', c: '#c7a6ff', p: '#ffc45c', f: '#ff9a4a', s: '#6fe08a', '.': '#7d889a', '': '#fff' }
+function inside(now) {
+  const was = !!deep
+  deep = now; cells = []
+  if (was !== !!deep) { sides(); place(); document.body.classList.toggle('deep', !!deep) }
+  if (!deep) { sky.style.cursor = ''; return }
+  for (const b of $('touches').children) b.disabled = !deep.ready && b.id !== 'rise'
+  put('switch', deep.shines ? 'Switch it off' : 'Switch it on')
+  put('star', `final class Star {\n    int planets = ${deep.planets};\n    float heat = ${deep.heat}f;\n    boolean shines = ${deep.shines};\n}`)
+  put('address', deep.address || 'the JVM does not tell'); put('region', deep.region || 'not known'); put('moves', deep.moved === 0 ? 'not yet' : deep.moved === 1 ? 'once' : `${deep.moved} times`)
+  if (deep.show <= 0) return
+  const f = frame(), pitch = deep.pitch * f.w, size = pitch * .72
+  ink.save(); ink.globalAlpha = deep.show; ink.shadowColor = '#000'; ink.shadowBlur = 5
+  deep.bits.forEach((bits, r) => {
+    const y = f.top + (deep.y + r * deep.row) * f.h
+    let x = f.left + deep.x * f.w - pitch / 2
+    ink.textAlign = 'left'; ink.font = `600 ${pitch * .52}px system-ui, sans-serif`
+    for (const [text, kind] of deep.words[r]) { ink.fillStyle = INKS[kind]; ink.fillText(text, x, y - pitch * .72); x += ink.measureText(text).width + pitch * .8 }
+    ink.textAlign = 'center'; ink.font = `650 ${size}px ui-monospace, Menlo, monospace`
+    for (let i = 0; i < 32; i++) {
+      const cx = f.left + (deep.x + i * deep.pitch + (i >> 3) * deep.gap) * f.w, number = deep.numbers[r][i]
+      if (number >= 0) cells.push({ x: cx, y, half: pitch / 2, number })
+      if (number >= 0 && number === over && deep.ready) { ink.strokeStyle = '#fff'; ink.strokeRect(cx - pitch * .45, y - pitch * .5, pitch * .9, pitch) }
+      ink.fillStyle = bits[i] === '1' ? '#fff' : INKS[deep.kinds[r][i]]; ink.globalAlpha = deep.show * (bits[i] === '1' ? 1 : .55)
+      ink.fillText(bits[i], cx, y + size * .35)
+    }
+    ink.globalAlpha = deep.show
+  })
+  ink.restore()
+}
+const cell = e => cells.find(c => Math.abs(e.clientX - c.x) <= c.half && Math.abs(e.clientY - c.y) <= c.half * 1.3)
+const touch = wish => send({ ...wish, voice: $('voice').ariaPressed === 'true' })
+for (const b of $('touches').querySelectorAll('[data-touch]')) b.onclick = () => touch({ touch: b.dataset.touch })
+$('rise').onclick = () => { hush(); send({ rise: true }) }
+
 let shown = null, classes = 0, grew = 0
 /** The numbers of a moment, when it is over. */
 function numbers(result) {
@@ -195,7 +234,7 @@ function say(text) { put('said', text) }
 function arrange() {
   $('panel').hidden = !editing && !box; $('panel').classList.toggle('box', !editing)
   document.body.classList.toggle('beside', !editing && box && !spot)
-  $('edit').ariaPressed = box; put('edit', visiting ? 'Program' : jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing
+  $('edit').ariaPressed = box; put('edit', deep ? 'Object' : visiting ? 'Program' : jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing || !!deep
   $('tech').hidden = !$('found').hidden
   if (editing) $('result').hidden = true; else if (shown) $('result').hidden = false
   $('caption').hidden = editing
@@ -230,11 +269,11 @@ async function thrown(file) {
 let visiting = '', listing = false, going = ''
 /** Which of the four sides the box shows: a method, a jar, the programs that run, or the one that we look into. */
 function sides() {
-  const side = listing ? 'programs' : visiting ? 'guest' : jar ? 'jar' : 'mine'
-  for (const id of ['mine', 'jar', 'programs', 'guest']) $(id).hidden = id !== side
-  $('intro').hidden = side !== 'mine'; $('moments').hidden = !!jar && !visiting; $('theirs').hidden = !jar || !!visiting
+  const side = deep && !visiting ? 'object' : listing ? 'programs' : visiting ? 'guest' : jar ? 'jar' : 'mine'
+  for (const id of ['mine', 'jar', 'programs', 'guest', 'object']) $(id).hidden = id !== side
+  $('intro').hidden = side !== 'mine'; $('moments').hidden = !!jar && !visiting || !!deep; $('touches').hidden = !deep; $('theirs').hidden = !jar || !!visiting
   for (const b of $('moments').children) b.hidden = (b.dataset.moment === 'p') !== !!visiting
-  put('holds', { mine: 'Your method', jar: 'Your jar', programs: 'Programs', guest: 'The program' }[side])
+  put('holds', { mine: 'Your method', jar: 'Your jar', programs: 'Programs', guest: 'The program', object: 'One object' }[side])
   $('panel').ariaLabel = $('holds').textContent
 }
 function guest(name) {
@@ -360,14 +399,15 @@ function paint() {
 }
 code.addEventListener('input', paint)
 addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar) { e.preventDefault(); run(0) }
-  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (running) { box = false; arrange() } }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar && !deep) { e.preventDefault(); run(0) }
+  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (deep) $('rise').click(); else if (running) { box = false; arrange() } }
 })
 
 const fingers = new Map()
 sky.addEventListener('pointerdown', e => { sky.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, from: e }); moved = false; document.activeElement?.blur() })
 sky.addEventListener('pointermove', e => {
   const before = fingers.get(e.pointerId)
+  if (deep) { over = cell(e)?.number ?? -1; sky.style.cursor = over >= 0 && deep.ready ? 'pointer' : '' }
   if (!before) return
   if (Math.hypot(e.clientX - before.from.clientX, e.clientY - before.from.clientY) > 4) moved = true
   touched = performance.now()
@@ -381,7 +421,8 @@ sky.addEventListener('pointermove', e => {
   before.x = e.clientX; before.y = e.clientY
 })
 sky.addEventListener('pointerup', e => {
-  if (fingers.size === 1 && !moved && running && !editing) { const f = frame(); touched = performance.now(); send({ pick: [(e.clientX - f.left) / f.w, (e.clientY - f.top) / f.h] }) }
+  if (deep) { const c = cell(e); if (c && deep.ready && !moved) touch({ bit: c.number }) }
+  else if (fingers.size === 1 && !moved && running && !editing) { const f = frame(); touched = performance.now(); send({ pick: [(e.clientX - f.left) / f.w, (e.clientY - f.top) / f.h] }) }
   fingers.delete(e.pointerId)
 })
 sky.addEventListener('pointercancel', e => fingers.delete(e.pointerId))

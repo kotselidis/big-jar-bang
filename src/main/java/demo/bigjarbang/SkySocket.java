@@ -23,8 +23,8 @@ public class SkySocket {
     private static final int MOVED = 4000; // tells the older page not to come back by itself
     private static final Logger LOG = Logger.getLogger("BigJarBang");
 
-    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; a place that somebody clicked; programs, for a list of what runs here; the number of one of them, to visit it; or leave, to let go of it. */
-    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick, Boolean programs, Long visit, Boolean leave) {
+    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; a place that somebody clicked; programs, for a list of what runs here; the number of one of them, to visit it; or leave, to let go of it; touch, a letter for something to do with the object that one looks into, or a bit of it; or rise, back to the sky. */
+    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick, Boolean programs, Long visit, Boolean leave, String touch, Integer bit, Boolean rise) {
     }
 
     /** @param ready false while the kernels are compiled @param text the method that was run last @param ran the new JVM started @param broken why it did not @param soon what takes a moment @param programs that one could visit, or null */
@@ -79,6 +79,12 @@ public class SkySocket {
         } else if (wish.moment != null && wish.moment.length() == 1) {
             char moment = wish.moment.charAt(0);
             Thread.ofVirtual().start(() -> tell(moment, Boolean.TRUE.equals(wish.voice), from));
+        } else if (wish.touch != null && wish.touch.matches("[ASLHC]")) {
+            universe.touch(wish.touch.charAt(0), Boolean.TRUE.equals(wish.voice));
+        } else if (wish.bit != null && wish.bit >= 0 && wish.bit <= 64) {
+            universe.touch((char) (128 + wish.bit), Boolean.TRUE.equals(wish.voice));
+        } else if (wish.rise != null) {
+            universe.rise();
         } else if (wish.close != null) {
             universe.close();
         } else if (wish.pick != null && wish.pick.length == 2) {

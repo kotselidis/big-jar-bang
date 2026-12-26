@@ -47,7 +47,7 @@ final class Living implements AutoCloseable {
     Living(String text) throws Yours.Broken, IOException {
         this(folder -> {
             Yours.compile(text, folder);
-            return List.of("-cp", "." + java.io.File.pathSeparator + Yours.tornado(), "Life");
+            return List.of("--sun-misc-unsafe-memory-access=allow", "-cp", "." + java.io.File.pathSeparator + Yours.tornado(), "Life");
         });
     }
 
@@ -311,7 +311,18 @@ final class Living implements AutoCloseable {
         }
     }
 
+    private static final java.util.regex.Pattern HEAP = java.util.regex.Pattern.compile("0x(\\w+), size: \\d+ MB(?:, Compressed Oops mode: (?:32-bit|[^:,]*(?:: 0x(\\w+))?, Oop shift amount: (\\d+)))?");
+
+    /** Where the heap begins, and how a short reference becomes an address: what is added to it, and by how many bits it is moved before. Null if the JVM did not say it. */
+    long[] heap() {
+        var m = HEAP.matcher(setting("Heap address"));
+        return !m.matches() ? null : new long[] {Long.parseLong(m.group(1), 16), m.group(2) == null ? 0 : Long.parseLong(m.group(2), 16), m.group(3) == null ? 0 : Long.parseLong(m.group(3))};
+    }
+
     void ask(char wish) {
+        if (wish == 'o' && heap() != null && heap()[2] == 0) {
+            wish = 'q'; // the same, but its references are whole addresses
+        }
         if (process == null) {
             return; // it is not our program
         }

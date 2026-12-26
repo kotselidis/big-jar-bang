@@ -52,3 +52,18 @@ pause.work|Now we wait for the garbage collector. As soon as it stops the progra
 pause.stop|Now. Every Java thread stands still, while the collector does its work.
 pause.go|And the program goes on. It stood still for {n} milliseconds.
 pause.none|For half a minute, there was no pause at all. This program does not make much garbage right now.
+deep.work|Now we go where no telescope can go. Somewhere in the heap of that virtual machine, there is one tiny object, and we fall into it.
+deep.heap|This is the part of the heap where it really lies. There is room for many thousands of objects here.
+deep.page|These are four thousand bytes of real memory. Every light is one byte, and the colored ones are our object.
+deep.bits|And these are its bits. There is nothing smaller in Java. Above is the header, which the virtual machine needs for itself.
+deep.fields|Below are its fields: a whole number, a decimal number, and one that is only true or false. Now it is your turn. Click a bit, or use the buttons.
+deep.planet|One more planet. And this is how a computer counts: only the bits that had to change, have changed.
+deep.bit|You turned one bit over, and the program sees another value.
+deep.off|Switched off. For the computer, that is one single bit.
+deep.on|And it shines again.
+deep.locked|A thread holds the lock of this object now. The virtual machine writes that into the last two bits of the header.
+deep.hash|Nobody had asked for its hash code before, so it had none. Now it stands in the header, and it will never change.
+deep.again|It is the same hash code as before. It only has to be read from the header.
+deep.moved|The garbage collector carried it to another place in the heap. And now the header says that it is older.
+deep.old|It moved once more, and now it lives among the old objects.
+deep.stayed|This time, it stayed where it is. The collector leaves old objects alone for longer.

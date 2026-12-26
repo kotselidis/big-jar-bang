@@ -150,6 +150,82 @@ class BigJarBangTest {
         }
     }
 
+    /** The bits come from the memory of the other JVM, so they must agree with what Java says about the same object. */
+    @Test
+    void oneFallsIntoARealObject() throws Exception {
+        try (var living = new Living(Yours.FIRST)) {
+            var sky = new Sky();
+            var story = new Story(living, sky, new Narrator(), 0, false);
+            double[] now = {0};
+            long end = System.nanoTime() + 90_000_000_000L;
+            Supplier<Boolean> step = () -> {
+                story.step(0.1, now[0] += 0.1);
+                return System.nanoTime() < end;
+            };
+            while (!story.free() && step.get()) {
+                Thread.sleep(2);
+            }
+            story.tell('o', false);
+            var said = new java.util.ArrayList<String>();
+            while ((story.tour() > 0 || story.fall() == null || !story.fall().arrived()) && step.get()) {
+                var clip = story.clip();
+                if (clip != null && (said.isEmpty() || !said.getLast().equals(clip.text()))) {
+                    said.add(clip.text());
+                }
+                Thread.sleep(2);
+            }
+            assertEquals(5, said.size(), String.join("\n", said));
+            assertFalse(story.free(), "nothing else happens meanwhile");
+            var fall = story.fall();
+            assertTrue(living.said("page", 0) != null && fall.address() % 8 == 0 && fall.megabytes() >= 0, "it is in the heap");
+            assertTrue(sky.region(fall.megabytes()).startsWith("region "), "in a part that is in use");
+            assertEquals("8 5772.0 true", values(fall));
+            assertEquals("-", fall.told());
+            assertEquals("0", Fall.hash(fall.bytes()), "nobody asked for it");
+
+            for (String touch : List.of("A 9 5772.0 true", "S 9 5772.0 false", "\u0081 11 5772.0 false", "\u00bf 11 -5772.0 false", "\u00c0 11 -5772.0 true")) {
+                story.touch(touch.charAt(0), false);
+                String wanted = touch.substring(2);
+                while (!values(fall).equals(wanted) && step.get()) {
+                    Thread.sleep(2);
+                }
+                assertEquals(wanted, values(fall));
+            }
+            story.touch('H', false);
+            while (fall.told().equals("-") && step.get()) {
+                Thread.sleep(2);
+            }
+            assertEquals(fall.told(), Fall.hash(fall.bytes()), "the header has the same hash code as System.identityHashCode");
+
+            story.touch('L', false);
+            while ((fall.bytes()[0] & 3) == 1 && step.get()) {
+                Thread.sleep(2);
+            }
+            assertTrue((fall.bytes()[0] & 3) != 1);
+            while ((fall.bytes()[0] & 3) != 1 && step.get()) {
+                Thread.sleep(2);
+            }
+            long before = fall.address();
+            int age = Fall.age(fall.bytes());
+            story.touch('C', false);
+            while (fall.address() == before && step.get()) {
+                Thread.sleep(2);
+            }
+            assertTrue(fall.address() != before && Fall.age(fall.bytes()) == age + 1);
+            assertEquals(fall.told(), Fall.hash(fall.bytes()), "it keeps its hash code");
+            story.rise();
+            while (story.fall() != null && step.get()) {
+                Thread.sleep(2);
+            }
+            assertTrue(story.free());
+        }
+    }
+
+    private static String values(Fall fall) {
+        var inside = fall.inside("", true);
+        return inside.planets() + " " + inside.heat() + " " + inside.shines();
+    }
+
     /** Somebody's program: it is not ours, so it must go on as if nobody had been there. */
     @ParameterizedTest
     @ValueSource(strings = {"-XX:+UseG1GC", "-XX:+UseSerialGC"})

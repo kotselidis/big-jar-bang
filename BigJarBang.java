@@ -14,6 +14,7 @@
 //SOURCES src/main/java/demo/bigjarbang/Door.java
 //SOURCES src/main/java/demo/bigjarbang/Event.java
 //SOURCES src/main/java/demo/bigjarbang/Eye.java
+//SOURCES src/main/java/demo/bigjarbang/Fall.java
 //SOURCES src/main/java/demo/bigjarbang/Living.java
 //SOURCES src/main/java/demo/bigjarbang/Machine.java
 //SOURCES src/main/java/demo/bigjarbang/Main.java
@@ -33,6 +34,7 @@
 //FILES living/Cores.java=src/main/resources/living/Cores.java
 //FILES living/Far.java=src/main/resources/living/Far.java
 //FILES living/Life.java=src/main/resources/living/Life.java
+//FILES living/Star.java=src/main/resources/living/Star.java
 //FILES living/Unfold.java=src/main/resources/living/Unfold.java
 //FILES story/lines.txt=src/main/resources/story/lines.txt
 //FILES story/speech.txt=src/main/resources/story/speech.txt

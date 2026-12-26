@@ -31,6 +31,7 @@ public class Universe {
     static final int WIDTH = 1600;
     static final int HEIGHT = 900;
     private static final int TEAM = 64;
+    private static final double NEAR = 1.3; // from the eye to a part of the heap that one falls into
     private static final List<String> FAMOUS = List.of("java.lang.Object", "java.lang.String", "java.lang.Class", "java.util.HashMap");
     private static final Logger LOG = Logger.getLogger("BigJarBang");
 
@@ -42,8 +43,8 @@ public class Universe {
     public record Label(double x, double y, String text, String about, String kind) {
     }
 
-    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" */
-    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit) {
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" @param inside the object that somebody looks into, or null */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit, Fall.Inside inside) {
     }
 
     /** @param lines what the JVM wrote about it, word for word */
@@ -81,6 +82,8 @@ public class Universe {
     private double time;
     private Story.View camera = new Story.View(-0.3, 0, 0.1, 25.5);
     private double cold;
+    private Story.View above; // from where the fall began, or null
+    private double[] hole; // where the object is on the map, or null
     private Scene lastScene;
     private boolean rested;
     private long last;
@@ -228,6 +231,23 @@ public class Universe {
         });
     }
 
+    /** @param what a letter that the watched program knows, or 128 and more for a bit of the object */
+    void touch(char what, boolean voice) {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.touch(what, voice);
+            }
+        });
+    }
+
+    void rise() {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.rise();
+            }
+        });
+    }
+
     void close() {
         gpu.submit(() -> {
             if (story != null) {
@@ -240,6 +260,9 @@ public class Universe {
     Found find(double x, double y) throws Exception {
         return gpu.submit(() -> {
             Sky.Star best = null;
+            if (story != null && story.fall() != null) {
+                return null;
+            }
             double least = 22;
             for (var star : sky.all()) {
                 double d = Math.hypot((star.shownX - x) * WIDTH, (star.shownY - y) * HEIGHT) - (star.mine() ? 14 : star.method() ? 3 : 0);
@@ -305,6 +328,13 @@ public class Universe {
                 camera.distance() + (to.distance() - camera.distance()) * follow);
         cold += ((story != null && story.paused() ? 1 : 0) - cold) * (1 - Math.exp(-6 * seconds));
         double far = Math.clamp(camera.distance() * Math.clamp(look.zoom, 0.1f, 4f), 1.2, 90);
+        var fall = story == null ? null : story.fall();
+        if (fall == null) {
+            above = null;
+            hole = null;
+        } else {
+            far = down(fall, far, follow);
+        }
         // the eye is in front of the map, where y is negative
         double yaw = look.yaw - Math.PI / 2;
         double pitch = Math.clamp(look.pitch, -1.5, 1.5);
@@ -321,7 +351,10 @@ public class Universe {
         view.set(12, WIDTH * 0.9f);
         view.set(13, WIDTH * (0.5f + Math.clamp(look.side, 0f, 0.4f)));
         view.set(14, 1f);
-        int[] n = sky.fill(sprites, strokes, heap, time, seconds, story == null ? new Sky.Extra(0, new double[0], false, 0, false, 0, null, 0) : story.extra(cold));
+        int[] n = sky.fill(sprites, strokes, heap, time, seconds, story == null ? new Sky.Extra(0, new double[0], false, 0, false, 0, null, 0, 0, 0) : story.extra(cold));
+        if (fall != null) {
+            n[0] = fall.fill(sprites, n[0], hole, middle, right, up, far, time);
+        }
         view.set(15, n[0]);
         view.set(16, n[1]);
         view.set(18, story == null ? 0 : (float) story.orbit());
@@ -341,8 +374,19 @@ public class Universe {
             star.depth = at[2];
         }
         var newest = sky.newest();
-        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "")
-                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name);
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "", null)
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name, fall == null ? null : fall.inside(sky.region(fall.megabytes()), story.tour() == 0));
+    }
+
+    /** Moves the camera into the heap: one point stays where it is, and everything around it grows. @return how far the eye is from it */
+    private double down(Fall fall, double far, double follow) {
+        above = above == null ? new Story.View(camera.x(), camera.y(), camera.z(), Math.max(2 * NEAR, far)) : above;
+        double[] to = sky.inHeap(fall.megabytes());
+        hole = hole == null ? to : new double[] {hole[0] + (to[0] - hole[0]) * follow, hole[1] + (to[1] - hole[1]) * follow, hole[2] + (to[2] - hole[2]) * follow};
+        double distance = above.distance() * Math.pow(NEAR / above.distance(), Math.min(1, fall.depth()));
+        double rest = (distance - NEAR) / (above.distance() - NEAR);
+        camera = new Story.View(hole[0] + (above.x() - hole[0]) * rest, hole[1] + (above.y() - hole[1]) * rest, hole[2] + (above.z() - hole[2]) * rest, distance);
+        return distance * Math.pow(0.4, Math.clamp(fall.depth() - 1, 0, 1));
     }
 
     /** Takes over what the million threads wrote down until now. */
@@ -371,6 +415,13 @@ public class Universe {
 
     private List<Label> labels(double far) {
         var labels = new ArrayList<Label>();
+        double depth = story.fall() == null ? 0 : story.fall().depth();
+        if (depth > 0.5) {
+            if (depth < 1.3) {
+                add(labels, project(hole), "one object", "", "mine");
+            }
+            return labels;
+        }
         var mine = sky.mine(time);
         if (sky.star("Yours") != null) {
             double[] at = mine == null ? project(sky.place(Sky.INTERPRETER).at) : new double[] {mine.shownX, mine.shownY, mine.depth};

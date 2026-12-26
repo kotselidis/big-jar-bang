@@ -51,6 +51,11 @@
     <p class="quiet">Use the program, and watch what lights up. Its JVM writes a log for you until you leave.</p>
     <div class="go"><button id="leave" class="main">Leave it alone</button></div>
   </div>
+  <div id="object" hidden>
+    <pre id="star"></pre>
+    <dl><dt>Address</dt><dd id="address"></dd><dt>In the heap</dt><dd id="region"></dd><dt>Moved</dt><dd id="moves"></dd></dl>
+    <p class="quiet">The other JVM reads these bits from its own memory. Click a bit of a field to turn it over. The header belongs to the JVM.</p>
+  </div>
   <p id="said" role="status"></p>
   <input type="file" id="file" accept=".jar" hidden>
 </section>
@@ -61,7 +66,16 @@
     <button data-moment="m">Use all cores</button>
     <button data-moment="t">Start a million threads</button>
     <button data-moment="c">Send it to the GPU</button>
+    <button data-moment="o">Fall into an object</button>
     <button data-moment="p" hidden>Catch the next pause</button>
+  </div>
+  <div id="touches" role="group" aria-label="What should happen to the object?" hidden>
+    <button data-touch="A">Add a planet</button>
+    <button data-touch="S" id="switch">Switch it off</button>
+    <button data-touch="L">Lock it for 3 seconds</button>
+    <button data-touch="H">Ask for its hash code</button>
+    <button data-touch="C">Let the collector move it</button>
+    <button id="rise">Back to the sky</button>
   </div>
   <div id="more">
     <button id="edit" aria-pressed="false">Method</button>

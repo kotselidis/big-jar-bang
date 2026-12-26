@@ -31,6 +31,7 @@ public final class Life {
         Ears ears = new Ears();
         ears.setDaemon(true);
         ears.start();
+        boolean deep = false;
         while (true) {
             for (int i = 0; i < 100; i++) {
                 result = loop(work, 0);
@@ -49,7 +50,17 @@ public final class Life {
                 case '1' -> Cores.run(ears, work, false);
                 case 'm' -> Cores.run(ears, work, true);
                 case 'c' -> Far.run(ears);
+                case 'o', 'q' -> {
+                    Deep.open(wish == 'o' ? 3 : 0);
+                    deep = true;
+                }
                 default -> { }
+            }
+            for (Integer touch; (touch = ears.touches.poll()) != null;) {
+                Deep.touch(touch);
+            }
+            if (deep) {
+                Deep.look();
             }
             Thread.sleep(20);
         }
@@ -127,6 +138,7 @@ final class Ears extends Thread {
 
     volatile int wish;
     volatile boolean calm;
+    final java.util.concurrent.ConcurrentLinkedQueue<Integer> touches = new java.util.concurrent.ConcurrentLinkedQueue<>(); // of the object that somebody looks into
 
     /** Waits until the page draws nothing, so that it does not disturb what is measured. */
     void rest() throws InterruptedException {
@@ -144,6 +156,8 @@ final class Ears extends Thread {
             while ((c = System.in.read()) >= 0) {
                 if (c == 'k') {
                     calm = true;
+                } else if (c >= 'A' && c <= 'Z' || c >= 128) {
+                    touches.add(c);
                 } else if (c > ' ') {
                     wish = c;
                 }

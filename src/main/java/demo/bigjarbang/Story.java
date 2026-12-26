@@ -86,6 +86,8 @@ final class Story {
     private final Thrown jar; // or null
     private final boolean jarRuns;
     private boolean jarOver;
+    private Fall fall; // into an object, or null
+    private final java.util.Set<String> spokenOf = new java.util.HashSet<>(); // what happened to the object before
 
     /** The story of a jar. @param runs false if its classes are only loaded */
     Story(Living living, Sky sky, Narrator narrator, Thrown jar, boolean runs) {
@@ -116,9 +118,9 @@ final class Story {
         sky.clear();
     }
 
-    private static final String MOMENTS = "sgtmcp";
+    private static final String MOMENTS = "sgtmcpo";
     /** The number of one more story: a visit to somebody's program. */
-    static final int VISIT = 10;
+    static final int VISIT = 11;
 
     /** A visit to a program that already runs. */
     Story(Living living, Sky sky, Narrator narrator, boolean voice) {
@@ -146,6 +148,10 @@ final class Story {
         this.voice = voice;
         tour = moment(wish);
         result = null;
+        if (wish == 'o') {
+            fallIn();
+            return;
+        }
         plan(switch (wish) {
             case 's' -> "bet.work";
             case 'g' -> "garbage.work";
@@ -165,6 +171,61 @@ final class Story {
         agenda.add(() -> verdict);
     }
 
+    /** One line for each step of the way down. */
+    private void fallIn() {
+        agenda.add(() -> clip("deep.work", 0));
+        agenda.add(() -> {
+            ask('o');
+            return null;
+        });
+        String[] lines = {"deep.heap", "deep.page", "deep.bits"};
+        for (int i = 0; i < lines.length; i++) {
+            int level = i + 1;
+            agenda.add(() -> {
+                if (fall == null) {
+                    return null; // it did not work
+                }
+                fall.to(level);
+                return clip(lines[level - 1], 0);
+            });
+        }
+        agenda.add(() -> fall == null ? null : clip("deep.fields", 0));
+    }
+
+    /** Asks the watched program to do something with the object. @param what a letter that Star.java knows, or 128 and more for a bit */
+    void touch(char what, boolean voice) {
+        if (fall != null && fall.arrived() && tour == 0) {
+            this.voice = voice;
+            living.ask(what);
+        }
+    }
+
+    /** Back to the sky. */
+    void rise() {
+        if (fall != null) {
+            endTour();
+            fall.to(0);
+        }
+    }
+
+    Fall fall() {
+        return fall;
+    }
+
+    /** What happened to the object. She says it once, and after that one can read it. */
+    private void tellTouch(String why) {
+        if (tour != 0 || !fall.arrived()) {
+            return;
+        }
+        String line = switch (why) {
+            case "planet", "bit", "on", "off", "locked", "hash", "again", "moved", "stayed" -> "deep." + why;
+            case "moved-only" -> sky.region(fall.megabytes()).endsWith("old objects") ? "deep.old" : null;
+            default -> null;
+        };
+        talked = 0;
+        talk = line == null ? null : narrator.clip(line, 0, voice && spokenOf.add(line));
+    }
+
     private Narrator.Clip clip(String id, double number) {
         return narrator.clip(id, number, voice);
     }
@@ -177,6 +238,7 @@ final class Story {
 
     void again() {
         endTour();
+        fall = null;
         jarOver = false;
         sky.clear();
         next = 0;
@@ -193,6 +255,9 @@ final class Story {
 
     void skip() {
         endTour();
+        if (fall != null) {
+            fall.to(Fall.BITS);
+        }
         scene = null;
         scenes.clear();
         if (coming != null) {
@@ -247,7 +312,7 @@ final class Story {
 
     /** Whether somebody may ask for a moment. */
     boolean free() {
-        return begun && live && wish == 0 && living.alive() && jar == null;
+        return begun && live && wish == 0 && living.alive() && jar == null && fall == null;
     }
 
     void ask(char wish) {
@@ -581,6 +646,16 @@ final class Story {
                     coming = new Result("No pause in 30 seconds", List.of(), "Give the program something to do, and try again.");
                 }
             }
+            case 'o' -> {
+                if (living.said("bits", asked) != null) {
+                    fall = new Fall(living, asked);
+                    prepared = true;
+                    coming = new Result("", List.of(), "");
+                } else if (living.now() > asked + 8_000_000_000L || !living.alive()) {
+                    prepared = true;
+                    coming = new Result("No way in", List.of(), "The other JVM did not let us read its memory. " + living.lastWords());
+                }
+            }
             default -> prepared = true;
         }
     }
@@ -705,6 +780,15 @@ final class Story {
                 sum();
             }
         }
+        if (fall != null) {
+            String why = fall.step(at, seconds, now);
+            if (why != null) {
+                tellTouch(why);
+            }
+            if (fall.over()) {
+                fall = null;
+            }
+        }
         while (next < living.size() && living.get(next).at() <= at) {
             sky.take(living.get(next++), now);
         }
@@ -724,7 +808,7 @@ final class Story {
 
     /** The next thing of the story, when the last one is over. */
     private void goOn(double seconds) {
-        if (tour == 0 || wish != 0) {
+        if (tour == 0 && talk == null || wish != 0) {
             return;
         }
         if (talk != null) {
@@ -762,7 +846,7 @@ final class Story {
                 kernel |= at > run.at() + run.number(0) - run.number(5) - run.number(4) && at < run.at() + run.number(0) - run.number(5);
             }
         }
-        return new Sky.Extra(seed(), copies, kernel, orbit, paused, cold, crew(), at);
+        return new Sky.Extra(seed(), copies, kernel, orbit, paused, cold, crew(), at, fall == null ? 0 : fall.veil(), fall == null ? 0 : fall.close());
     }
 
     /** Sixteen megabytes, one after the other. */
@@ -860,6 +944,7 @@ final class Story {
                 case 's' -> "A number that your method never saw before is on its way.";
                 case 'g' -> "The program makes garbage. In a moment you see it slowly.";
                 case 't' -> "The program starts a million threads.";
+                case 'o' -> "";
                 case '1', 'm' -> "The other JVM measures. This picture stands still meanwhile, to leave it the CPU.";
                 default -> "The other JVM measures. This picture stands still meanwhile, to leave it the GPU.";
             };

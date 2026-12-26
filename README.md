@@ -15,6 +15,8 @@ Everything that lights up is something that a real JVM just did, and the page al
 
 ![Results come back from the GPU](media/gpu.jpg)
 
+![The bits of one object: its header with the hash code, its class, and its fields](media/object.jpg)
+
 ## Start
 
 You need a Mac with Apple silicon. An NVIDIA GPU on Linux may work too, but nobody has tried it yet.
@@ -41,6 +43,7 @@ The buttons at the bottom make something happen in the JVM that is running, and 
 - **Send a surprising number**: C2 made a bet about your method, and loses it. This is called deoptimization.
 - **Make garbage**: several gigabytes of it, and see what the collector keeps and how long everybody has to wait.
 - **Use all cores**, **start a million threads**, or **send it to the GPU**, and compare the times.
+- **Fall into an object**: from the whole sky down to one small object in the heap, and to the bits that it is made of. Then change it. Click a bit, lock it, ask for its hash code, or let the collector move it, and watch which bits turn over, also in the header that Java never shows you.
 
 And there is more:
 
@@ -68,6 +71,7 @@ The page can only be opened on your own computer, and your code and jars stay th
 | Gold star | Machine code from C2, the compiler that takes more care |
 | Cloud below | The heap, with a place for every part of it: green for new objects, pink for survivors, purple for old ones |
 | Everything turns to ice | A pause: all Java threads stand still |
+| Block of lights | 4,096 bytes of the heap, brighter for more bits that are 1. The colored ones are the object that you fall into |
 | Comet | One virtual thread, from its beginning to its end |
 | Spark around your method | A part of the work that a thread has finished: 11 million calls |
 
@@ -75,12 +79,12 @@ The page can only be opened on your own computer, and your code and jars stay th
 
 | | |
 |---|---|
-| **Real** | A second JVM runs your method or your jar, and writes down what it does. Which class, method or part of the heap lights up, in which order, and when, comes from its log. Threads and parts of the work write down their own beginning and end. |
+| **Real** | A second JVM runs your method or your jar, and writes down what it does. Which class, method or part of the heap lights up, in which order, and when, comes from its log. Threads and parts of the work write down their own beginning and end. The bytes and bits of an object are read from the memory of that JVM, and read again after every change. |
 | **Slower, or faster** | You could not see most of this at its true speed. The clock shows the time in the life of that JVM, and below it is how much slower or faster you see it. |
 | **Drawn by us** | Where things are, their colors, and the way that they fly from one place to the next. |
 | **Left out** | There is room for 8,192 stars. A bigger jar loads all its classes, but not each one gets a star, and the page tells you so. |
 
-The JVM gets no options for its memory or its compilers, only for its log, and the size of TornadoVM's memory on the GPU. Writing the log makes it a little slower than usual.
+The JVM gets no options for its heap or its compilers, only for its log, for reading its own memory without a warning, and the size of TornadoVM's memory on the GPU. Writing the log makes it a little slower than usual.
 
 ## The times
 
@@ -108,9 +112,10 @@ These are from one run each, while other programs were busy too. In other runs, 
 - [Sky.java](src/main/java/demo/bigjarbang/Sky.java): the map of the JVM, and what moves on it.
 - [Eye.java](src/main/java/demo/bigjarbang/Eye.java): the GPU kernels that draw it, with TornadoVM's `KernelContext`.
 - [Yours.java](src/main/java/demo/bigjarbang/Yours.java): checks and compiles your method.
-- [Life.java](src/main/resources/living/Life.java), [Cores.java](src/main/resources/living/Cores.java), [Far.java](src/main/resources/living/Far.java) and [Unfold.java](src/main/resources/living/Unfold.java): what runs in the second JVM. Far has the kernel that calls your method on the GPU.
+- [Life.java](src/main/resources/living/Life.java), [Cores.java](src/main/resources/living/Cores.java), [Far.java](src/main/resources/living/Far.java), [Star.java](src/main/resources/living/Star.java) and [Unfold.java](src/main/resources/living/Unfold.java): what runs in the second JVM. Far has the kernel that calls your method on the GPU, and Star reads the bits of an object with `sun.misc.Unsafe`.
 - [Narrator.java](src/main/java/demo/bigjarbang/Narrator.java): the voice, made on the CPU by [jinfer](https://github.com/qxoticai/qxotic). Her lines are in [lines.txt](src/main/resources/story/lines.txt), and how they sound in `speech.txt`. After a change, run `scripts/speak.py`.
 - [Visit.java](src/main/java/demo/bigjarbang/Visit.java): how it looks into a program that already runs.
+- [Fall.java](src/main/java/demo/bigjarbang/Fall.java): the way into an object, and what each of its bits is for.
 - [Music.java](src/main/java/demo/bigjarbang/Music.java): the music.
 
 ## Credits

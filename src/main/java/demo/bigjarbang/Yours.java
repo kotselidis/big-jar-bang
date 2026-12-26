@@ -105,7 +105,7 @@ final class Yours {
         }
         var problems = new DiagnosticCollector<JavaFileObject>();
         boolean fine = javac.getTask(null, null, problems, List.of("-d", to.toString(), "-proc:none", "-g", "-parameters", "-XDstringConcat=inline", "-classpath", tornado()), null,
-                List.of(source("Yours", BEFORE + java + "\n}\n"), source("Life", read("Life")), source("Cores", read("Cores")), source("Far", read("Far") + far + "\n}\n"))).call();
+                List.of(source("Yours", BEFORE + java + "\n}\n"), source("Life", read("Life")), source("Star", read("Star")), source("Cores", read("Cores")), source("Far", read("Far") + far + "\n}\n"))).call();
         if (!fine) {
             var error = problems.getDiagnostics().stream().filter(d -> d.getKind() == Diagnostic.Kind.ERROR).findFirst().orElseThrow();
             long line = Math.clamp(error.getLineNumber() - BEFORE.lines().count(), 1, Math.max(1, text.stripTrailing().lines().count()));

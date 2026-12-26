@@ -52,6 +52,21 @@ pause.work|0bbe3f36|nˈW wi wˈAt fɔɹ ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ. ˌæz
 pause.stop|021db7cf|nˈW. ˈɛvəɹi ʤˈɑvə θɹˈɛd stˈændz stˈɪl, wˌIl ðə kəlˈɛktəɹ dˈʌz ɪts wˈɜɹk.
 pause.go|5edf0c4d|ˌænd ðə pɹˈOɡɹˌæm ɡˈOz ˌɔn. ˌɪt stˈʊd stˈɪl fɔɹ # mˈɪləsˌɛkəndz.
 pause.none|7af633e0|fˌɔɹ hˈæf ɐ mˈɪnət, ðɛɹ wʌz nˈO pˈɔz æt ˈɔl. ðˌɪs pɹˈOɡɹˌæm dˈʌz nˌɑt mˌAk mˈʌʧ ɡˈɑɹbɪʤ ɹˈIt nˈW.
+deep.work|1f4dd2ed|nˈW wi ɡˌO wˌɛɹ nˈO tˈɛləskˌOp kæn ɡˌO. sˈʌmhwˌɛɹ ɪn ðə hˈip ʌv ðˈæt vˈɜɹʧəwəl məʃˈin, ðɛɹ ɪz wˈʌn tˈIni ˈɑbʤəkt, ænd wi fˈɔl ˈɪntu ɪt.
+deep.heap|0cf2523b|ðˌɪs ɪz ðə pˈɑɹt ʌv ðə hˈip wˌɛɹ ɪt ɹˈiᵊli lˈIz. ðˌɛɹ ɪz ɹˈum fɔɹ mˈɛni θˈWzᵊndz ʌv ˈɑbʤəkts hˈɪɹ.
+deep.page|783d6e18|ðˌiz ɑɹ fˈɔɹ θˈWzᵊnd bˈIts ʌv ɹˈiᵊl mˈɛməɹi. ˈɛvəɹi lˈIt ɪz wˈʌn bˈIt, ænd ðə kˈʌləɹd wˈʌnz ɑɹ ˌWəɹ ˈɑbʤəkt.
+deep.bits|bd2c9625|ˌænd ðiz ɑɹ ɪts bˈɪts. ðˌɛɹ ɪz nˈʌθɪŋ smˈɔləɹ ɪn ʤˈɑvə. əbˈʌv ɪz ðə hˈɛdəɹ, wˌɪʧ ðə vˈɜɹʧəwəl məʃˈin nˈidz fɔɹ ɪtsˈɛlf.
+deep.fields|057db401|bəlˈO ɑɹ ɪts fˈildz: ɐ hˈOl nˈʌmbəɹ, ɐ dˈɛsəməl nˈʌmbəɹ, ænd wˈʌn ðæt ɪz ˈOnli tɹˈu ɔɹ fˈɔls. nˈW ɪt ɪz jʊɹ tˈɜɹn. klˈɪk ɐ bˈɪt, ɔɹ jˈuz ðə bˈʌtnz.
+deep.planet|b5b01b2e|wˈʌn mˈɔɹ plˈænət. ˌænd ðɪs ɪz hˌW ɐ kəmpjˈuTəɹ kˈWnts: ˈOnli ðə bˈɪts ðæt hæd tə ʧˈAnʤ, hæv ʧˈAnʤd.
+deep.bit|1176853c|jˌu tˈɜɹnd wˈʌn bˈɪt ˈOvəɹ, ænd ðə pɹˈOɡɹˌæm sˈiz ənˈʌðəɹ vˈælju.
+deep.off|0df838f8|swˈɪʧt ˈɔf. fˌɔɹ ðə kəmpjˈuTəɹ, ðˈæt ɪz wˈʌn sˈɪŋɡᵊl bˈɪt.
+deep.on|faca44de|ˌænd ɪt ʃˈInz əɡˈɛn.
+deep.locked|76831018|ɐ θɹˈɛd hˈOldz ðə lˈɑk ʌv ðɪs ˈɑbʤəkt nˈW. ðə vˈɜɹʧəwəl məʃˈin ɹˈIts ðæt ˈɪntu ðə lˈæst tˈu bˈɪts ʌv ðə hˈɛdəɹ.
+deep.hash|655e12e8|nˈObˌɑdi hæd ˈæskt fɔɹ ɪts hˈæʃ kˈOd bəfˈɔɹ, sˌO ɪt hæd nˈʌn. nˈW ɪt stˈændz ɪn ðə hˈɛdəɹ, ænd ɪt wɪl nˈɛvəɹ ʧˈAnʤ.
+deep.again|8acb9144|ˌɪt ɪz ðə sˈAm hˈæʃ kˈOd æz bəfˈɔɹ. ˌɪt ˈOnli hæz tə bi ɹˈɛd fɹʌm ðə hˈɛdəɹ.
+deep.moved|67106cc3|ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈɛɹid ɪt tʊ ənˈʌðəɹ plˈAs ɪn ðə hˈip. ˌænd nˈW ðə hˈɛdəɹ sˈɛz ðæt ɪt ɪz ˈOldəɹ.
+deep.old|7bb7c48e|ˌɪt mˈuvd wˈʌns mˈɔɹ, ænd nˈW ɪt lˈɪvz əmˈʌŋ ði ˈOld ˈɑbʤəkts.
+deep.stayed|49ced32a|ðˌɪs tˈIm, ɪt stˈAd wˌɛɹ ɪt ɪz. ðə kəlˈɛktəɹ lˈivz ˈOld ˈɑbʤəkts əlˈOn fɔɹ lˈɔŋɡəɹ.
 =zero|0|zˈɪɹO
 =one|0|wˈʌn
 =two|0|tˈu

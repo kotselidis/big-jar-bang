@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 final class Reader {
 
     /** What the JVM is asked to write. */
-    static final String LOG = "startuptime,class+load,jit+compilation=debug,jit+thread=debug,nmethod+install,deoptimization=debug,gc,gc+region=trace,gc+init,safepoint";
+    static final String LOG = "startuptime,class+load,jit+compilation=debug,jit+thread=debug,nmethod+install,deoptimization=debug,gc,gc+region=trace,gc+init,gc+heap+coops=debug,safepoint";
 
     private static final Pattern LINE = Pattern.compile("\\[(\\d+)ns]\\[([^\\]]+)] ?(.*)");
     private static final Pattern GENESIS = Pattern.compile("Genesis, ([\\d.]+) secs");
@@ -57,6 +57,7 @@ final class Reader {
                 yield said.startsWith("Using ") ? part(at, Sky.HEAP, text)
                         : m.matches() ? new Event(at, Event.Kind.COLLECTED, m.group(2), 0, 0, (long) (Double.parseDouble(m.group(3)) * 1e6), text) : null;
             }
+            case "gc,heap,coops" -> said.startsWith("Heap address: ") ? new Event(at, Event.Kind.SETTING, said, 0, 0, 0, text) : null;
             case "gc,init" -> said.contains(": ") ? new Event(at, Event.Kind.SETTING, said, 0, 0, 0, text) : null;
             case "gc,region" -> {
                 var m = REGION.matcher(said);

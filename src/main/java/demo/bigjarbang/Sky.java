@@ -537,8 +537,8 @@ final class Sky {
         return type.substring(type.lastIndexOf('.') + 1) + (method < 0 ? "" : "." + name.substring(method + 2));
     }
 
-    /** What a moment adds to the picture. @param seed light of Genesis @param copies megabytes on their way: parts of the way, negative for the way back @param kernel the GPU works @param orbit seconds that Java threads could run */
-    record Extra(double seed, double[] copies, boolean kernel, double orbit, boolean paused, double cold, Story.Crew crew, double at) {
+    /** What a moment adds to the picture. @param seed light of Genesis @param copies megabytes on their way: parts of the way, negative for the way back @param kernel the GPU works @param orbit seconds that Java threads could run @param veil how much of the sky is hidden, 0 to 1 @param close how close one is to the heap, 0 to 1 */
+    record Extra(double seed, double[] copies, boolean kernel, double orbit, boolean paused, double cold, Story.Crew crew, double at, double veil, double close) {
     }
 
     /** Fills what the GPU needs for one picture. @return number of sprites and of strokes */
@@ -546,6 +546,7 @@ final class Sky {
         code.values().removeIf(s -> now > s.gone + 1.5);
         var out = new Out(sprites, strokes);
         out.cold = extra.cold;
+        out.clear = 1 - extra.veil;
         if (extra.seed > 0) {
             out.put(places.get(LOADER).at, 0.3 + 0.8 * extra.seed, 2.4 * extra.seed, 2.1 * extra.seed, 2.6 * extra.seed, extra.seed);
         }
@@ -597,10 +598,7 @@ final class Sky {
                 there[n++] = i;
             }
         }
-        int unit = 1; // megabytes for a place
-        while ((long) there.length * regionSize > (long) REGIONS * unit) {
-            unit *= 2;
-        }
+        int unit = unit(there.length);
         for (int place = 0; place < REGIONS; place++) {
             int n = (int) ((long) place * unit / regionSize);
             int i = n < there.length ? there[n] : MOST_REGIONS - 1;
@@ -615,9 +613,43 @@ final class Sky {
             for (int k = 0; k < 3; k++) {
                 heap.set(REGION * place + k, (float) c[k]);
             }
-            heap.set(REGION * place + 3, (float) (c[3] * (1 + 2.5 * flash)));
+            heap.set(REGION * place + 3, (float) (c[3] * (1 + 2.5 * flash) * out.clear * (1 + 9 * extra.close)));
         }
         return new int[] {out.sprites, out.strokes};
+    }
+
+    /** Megabytes for one place in the picture of the heap. */
+    private int unit(int regions) {
+        int unit = 1;
+        while ((long) regions * regionSize > (long) REGIONS * unit) {
+            unit *= 2;
+        }
+        return unit;
+    }
+
+    /** Where a part of the heap is on the map. The same as Eye.dust does. @param megabytes from the beginning of the heap, or less than 0 if nobody knows */
+    double[] inHeap(double megabytes) {
+        int region = (int) (megabytes / regionSize);
+        if (megabytes < 0 || region >= MOST_REGIONS || use[region].isEmpty()) {
+            return places.get(HEAP).at.clone();
+        }
+        int before = 0;
+        for (int i = 0; i < region; i++) {
+            before += use[i].isEmpty() ? 0 : 1;
+        }
+        int place = (int) ((before * (long) regionSize + megabytes % regionSize) / unit(used[1]));
+        return new double[] {-10.4 + 21.2 * Math.pow(((place >> 4) + 0.5) / 128, 0.6), -1.7 + 3.4 * ((place & 15) + 0.5) / 16, -4.2};
+    }
+
+    /** What the collector uses a part of the heap for, in words, or "". */
+    String region(double megabytes) {
+        int region = (int) (megabytes / regionSize);
+        return megabytes < 0 || region >= MOST_REGIONS || use[region].isEmpty() ? "" : "region " + region + switch (use[region]) {
+            case "EDEN" -> ", for new objects";
+            case "SURV" -> ", for survivors";
+            case "OLD" -> ", for old objects";
+            default -> "";
+        };
     }
 
     /** Faint lines, for the ways that things take. */
@@ -787,6 +819,7 @@ final class Sky {
         int sprites;
         int strokes;
         double cold;
+        double clear = 1;
 
         Out(FloatArray sprite, FloatArray stroke) {
             this.sprite = sprite;
@@ -794,7 +827,10 @@ final class Sky {
         }
 
         void put(double[] at, double size, double red, double green, double blue, double spikes) {
-            if (sprites < MOST) {
+            if (sprites < MOST && clear > 0) {
+                red *= clear;
+                green *= clear;
+                blue *= clear;
                 double grey = (red + green + blue) * 0.3 * cold;
                 red = red * (1 - cold) + 0.4 * grey;
                 green = green * (1 - cold) + 0.7 * grey;
@@ -812,7 +848,10 @@ final class Sky {
         }
 
         void stroke(double[] from, double[] to, double red, double green, double blue) {
-            if (strokes < MOST) {
+            if (strokes < MOST && clear > 0) {
+                red *= clear;
+                green *= clear;
+                blue *= clear;
                 double grey = (red + green + blue) * 0.3 * cold;
                 red = red * (1 - cold) + 0.4 * grey;
                 green = green * (1 - cold) + 0.7 * grey;
