@@ -42,7 +42,7 @@ public class Narrator {
     private static final Logger LOG = Logger.getLogger("BigJarBang");
     private static final String FROM = "https://huggingface.co/simonfxr/kokoro.cpp-GGUF/resolve/c64650d0950e0b718b6eeb2f18620e25daf5c90b/";
     private static final double SPEED = 0.9; // calm
-    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "deep.", "inside."};
+    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "deep.", "inside.", "hands."};
 
     /** Something she says. @param key of the sound, or "" without a voice @param seconds that it takes, which may not be known yet */
     record Clip(String key, String text, CompletableFuture<Double> seconds) {
@@ -210,8 +210,8 @@ public class Narrator {
         if (speech != null) {
             return;
         }
-        var model = get("kokoro-82m-f16.gguf", "", "597926de84f5550e1526ce0abde4e496209d464afc9274d8603d14f3c04d1f67", news);
-        var heart = get("kokoro-voice-af_heart.gguf", "voices/", "c2f44076dfb8f9c098a85d634f6d6b46b038f80e3afdf695ff3b90f6d9ef473f", news);
+        var model = get(FROM + "kokoro-82m-f16.gguf", folder.resolve("kokoro-82m-f16.gguf"), "597926de84f5550e1526ce0abde4e496209d464afc9274d8603d14f3c04d1f67", "the narrator's voice", news);
+        var heart = get(FROM + "voices/kokoro-voice-af_heart.gguf", folder.resolve("kokoro-voice-af_heart.gguf"), "c2f44076dfb8f9c098a85d634f6d6b46b038f80e3afdf695ff3b90f6d9ef473f", "the narrator's voice", news);
         speech = Kokoro.load(model, heart, Arena.ofAuto());
         state = speech.newState();
         tokens = new HashMap<>();
@@ -250,16 +250,15 @@ public class Narrator {
         Files.move(part, to, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** A file that is downloaded once. */
-    private Path get(String name, String where, String sha256, Consumer<String> news) throws IOException, InterruptedException {
-        var to = folder.resolve(name);
+    /** A file that is downloaded once. @param what it is, for the news */
+    static Path get(String from, Path to, String sha256, String what, Consumer<String> news) throws IOException, InterruptedException {
         if (Files.exists(to)) {
             return to;
         }
-        Files.createDirectories(folder);
-        var part = Files.createTempFile(folder, "download", ".part");
+        Files.createDirectories(to.getParent());
+        var part = Files.createTempFile(to.getParent(), "download", ".part");
         try (var http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(20)).build()) {
-            var response = http.send(HttpRequest.newBuilder(URI.create(FROM + where + name)).header("User-Agent", "big-jar-bang/1.0").build(), BodyHandlers.ofInputStream());
+            var response = http.send(HttpRequest.newBuilder(URI.create(from)).header("User-Agent", "big-jar-bang/1.0").build(), BodyHandlers.ofInputStream());
             var digest = MessageDigest.getInstance("SHA-256");
             try (var in = response.body(); var out = Files.newOutputStream(part)) {
                 if (response.statusCode() != 200) {
@@ -272,7 +271,7 @@ public class Narrator {
                     out.write(piece, 0, n);
                     digest.update(piece, 0, n);
                     if (have >> 20 != have + n >> 20) {
-                        news.accept("The narrator's voice is on its way: " + (have + n >> 20) + " of " + all + " MB. Only the first time.");
+                        news.accept("Downloading " + what + ": " + (have + n >> 20) + " of " + all + " MB. Only the first time.");
                     }
                     have += n;
                 }

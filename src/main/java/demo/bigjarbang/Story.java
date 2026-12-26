@@ -121,6 +121,7 @@ final class Story {
     private static final String MOMENTS = "sgtmcpo";
     /** The number of one more story: a visit to somebody's program. */
     static final int VISIT = 11;
+    static final int HANDS = 12; // no story, but she says something about them
 
     /** A visit to a program that already runs. */
     Story(Living living, Sky sky, Narrator narrator, boolean voice) {
@@ -205,6 +206,28 @@ final class Story {
         if (fall != null) {
             endTour();
             fall.to(0);
+        }
+    }
+
+    /** Somebody made a fist in front of the camera. @return whether something happens */
+    boolean squeeze(boolean voice) {
+        if (fall != null) {
+            touch('C', voice);
+            return fall.arrived() && tour == 0;
+        }
+        if (!free() || tour != 0 || living.visit() != null) {
+            return false;
+        }
+        living.ask('f');
+        remark("hands.fist", voice);
+        return true;
+    }
+
+    /** Says something that belongs to no story, and only the first time aloud. */
+    void remark(String line, boolean voice) {
+        if (tour == 0) {
+            talked = 0;
+            talk = narrator.clip(line, 0, voice && spokenOf.add(line));
         }
     }
 

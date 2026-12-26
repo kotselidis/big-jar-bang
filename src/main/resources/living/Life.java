@@ -50,6 +50,7 @@ public final class Life {
                 case '1' -> Cores.run(ears, work, false);
                 case 'm' -> Cores.run(ears, work, true);
                 case 'c' -> Far.run(ears);
+                case 'f' -> squeeze();
                 case 'o', 'q' -> {
                     Deep.open(wish == 'o' ? 3 : 0);
                     deep = true;
@@ -64,6 +65,18 @@ public final class Life {
             }
             Thread.sleep(20);
         }
+    }
+
+    /** Makes garbage until the collector has to come. */
+    static void squeeze() {
+        var one = new java.lang.ref.WeakReference<>(new Object()); // it is garbage too, and gone when he was here
+        long end = System.nanoTime() + 2_000_000_000L;
+        while (one.get() != null && System.nanoTime() < end) {
+            for (int i = 0; i < 100; i++) {
+                garbage = new byte[1 << 16];
+            }
+        }
+        say("squeezed");
     }
 
     /** Many arrays that nobody needs, and a few that somebody still holds. */

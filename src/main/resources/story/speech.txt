@@ -67,6 +67,8 @@ deep.again|8acb9144|ˌɪt ɪz ðə sˈAm hˈæʃ kˈOd æz bəfˈɔɹ. ˌɪt ˈO
 deep.moved|67106cc3|ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈɛɹid ɪt tʊ ənˈʌðəɹ plˈAs ɪn ðə hˈip. ˌænd nˈW ðə hˈɛdəɹ sˈɛz ðæt ɪt ɪz ˈOldəɹ.
 deep.old|7bb7c48e|ˌɪt mˈuvd wˈʌns mˈɔɹ, ænd nˈW ɪt lˈɪvz əmˈʌŋ ði ˈOld ˈɑbʤəkts.
 deep.stayed|49ced32a|ðˌɪs tˈIm, ɪt stˈAd wˌɛɹ ɪt ɪz. ðə kəlˈɛktəɹ lˈivz ˈOld ˈɑbʤəkts əlˈOn fɔɹ lˈɔŋɡəɹ.
+hands.hello|752d5202|ˌI sˈi jʊɹ hˈændz. mˈuv wˈʌn tə tˈɜɹn ðə skˈI, ænd jˈuz tˈu tə kˈʌm klˈOsəɹ. ˌænd ɪf ju mˌAk ɐ fˈɪst, ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈʌmz.
+hands.fist|124e94ea|ðˈæt wʌz jʊɹ fˈɪst. ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈAm, ænd ðə hˈOl pɹˈOɡɹˌæm stˈʊd stˈɪl fɔɹ ɐ mˈOmᵊnt.
 =zero|0|zˈɪɹO
 =one|0|wˈʌn
 =two|0|tˈu

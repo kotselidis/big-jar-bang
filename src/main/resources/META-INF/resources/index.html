@@ -79,6 +79,7 @@
   </div>
   <div id="more">
     <button id="edit" aria-pressed="false">Method</button>
+    <button id="hands" aria-pressed="false">Use hands</button>
     <button id="voice" aria-pressed="true">Voice on</button>
     <button id="music" aria-pressed="true">Music on</button>
     <button id="again">Beginning</button>
@@ -107,9 +108,14 @@
     <dt>Java 25</dt><dd>everything, also this picture</dd>
     <dt>Quarkus</dt><dd>serves this page</dd>
     <dt>TornadoVM</dt><dd>runs Java on the GPU</dd>
+    <dt class="hands">jitNN</dt><dd class="hands">finds your hands, on the GPU</dd>
     <dt>jinfer</dt><dd id="speech">the narrator, on the CPU</dd>
   </dl>
 </aside>
+<figure id="mirror" hidden>
+  <video id="camera" muted playsinline></video>
+  <figcaption id="seen"></figcaption>
+</figure>
 <div id="side" hidden>
 <ul id="legend">
   <li><i class="class"></i>class</li><li id="theirs" hidden><i class="coral"></i>class from your jar</li><li><i class="blue"></i>machine code from C1</li><li><i class="gold"></i>from C2</li><li><i class="eden"></i>new objects</li><li><i class="surv"></i>survivors</li><li><i class="old"></i>old objects</li>

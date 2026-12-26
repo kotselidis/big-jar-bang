@@ -55,6 +55,12 @@
             <artifactId>tornado-drivers-metal</artifactId>
             <version>${tornadovm.version}</version>
         </dependency>
+        <!-- finds hands in the pictures of a camera, on the GPU -->
+        <dependency>
+            <groupId>ai.beestream</groupId>
+            <artifactId>jitnn-onnx</artifactId>
+            <version>0.3.0</version>
+        </dependency>
         <!-- the narrator, on the CPU -->
         <dependency>
             <groupId>com.qxotic</groupId>

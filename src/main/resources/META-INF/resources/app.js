@@ -108,6 +108,63 @@ const touch = wish => send({ ...wish, voice: $('voice').ariaPressed === 'true' }
 for (const b of $('touches').querySelectorAll('[data-touch]')) b.onclick = () => touch({ touch: b.dataset.touch })
 $('rise').onclick = () => { hush(); send({ rise: true }) }
 
+// ---- hands in front of the camera. The pictures go to Java on this computer, and nowhere else
+const camera = $('camera'), film = document.createElement('canvas'), lens = film.getContext('2d', { willReadFrequently: true })
+let eyes = null, alone = 0, lit = 0 // since when nobody shows a hand
+async function watch() {
+  if (eyes) { blind(); return }
+  if (!navigator.mediaDevices?.getUserMedia) { say('This browser gives no camera to this page.'); return }
+  const mine = eyes = { stream: null, socket: null }
+  $('hands').ariaPressed = true; put('hands', 'Hands on')
+  try { mine.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 } }, audio: false }) }
+  catch (e) { if (eyes === mine) blind(e.name === 'NotAllowedError' ? 'Without the camera, your hands cannot be seen. The browser can allow it for this page.' : e.name === 'NotFoundError' ? 'There is no camera.' : `The camera does not start: ${e.message}`); return }
+  if (eyes !== mine) { for (const t of mine.stream.getTracks()) t.stop(); return }
+  mine.stream.getVideoTracks()[0].onended = () => { if (eyes === mine) blind('The camera is gone.') }
+  camera.srcObject = mine.stream; await camera.play().catch(() => {})
+  if (box && !spot) { box = false; arrange() }
+  $('mirror').hidden = false; document.body.classList.add('hands'); put('seen', 'Getting ready')
+  const s = mine.socket = new WebSocket(`ws://${location.host}/hands`)
+  s.onopen = () => s.send($('voice').ariaPressed === 'true' ? 'voice' : 'quiet')
+  s.onmessage = e => {
+    if (eyes !== mine) return
+    const news = JSON.parse(e.data)
+    if (news.soon) say(news.soon); else if (news.broken) blind(news.broken); else { if (news.ready) { say(''); alone = performance.now() } else follow(news); glance(mine) }
+  }
+  s.onclose = () => { if (eyes === mine) blind('The hands were let go.') }
+}
+function blind(why = '') {
+  const { stream, socket } = eyes; eyes = null
+  for (const t of stream?.getTracks() ?? []) t.stop()
+  socket?.close(); camera.srcObject = null; $('mirror').hidden = true; document.body.classList.remove('hands')
+  $('hands').ariaPressed = false; put('hands', 'Use hands'); say(why)
+}
+/** Sends the next picture of the camera, as in a mirror. Only one is on its way at a time. */
+function glance(mine) {
+  const go = () => {
+    if (eyes !== mine || mine.socket.readyState !== WebSocket.OPEN) return
+    if (!camera.videoWidth) { setTimeout(go, 50); return }
+    const w = 640, h = Math.min(1280, Math.round(w * camera.videoHeight / camera.videoWidth))
+    if (film.width !== w || film.height !== h) { film.width = w; film.height = h }
+    lens.setTransform(-1, 0, 0, 1, w, 0); lens.drawImage(camera, 0, 0, w, h)
+    const from = lens.getImageData(0, 0, w, h).data, to = new Uint8Array(4 + 3 * w * h)
+    to[0] = w >> 8; to[1] = w; to[2] = h >> 8; to[3] = h
+    for (let i = 0, j = 4; i < from.length; i += 4) { to[j++] = from[i]; to[j++] = from[i + 1]; to[j++] = from[i + 2] }
+    mine.socket.send(to)
+  }
+  document.hidden || !camera.requestVideoFrameCallback ? setTimeout(go, 33) : camera.requestVideoFrameCallback(go)
+}
+function follow(news) {
+  const now = performance.now()
+  if (news.hands && !editing) {
+    alone = touched = now
+    wanted.yaw += news.yaw; wanted.pitch = Math.max(-1.45, Math.min(1.45, wanted.pitch + news.pitch)); wanted.zoom = Math.max(0.12, Math.min(3, wanted.zoom * news.zoom))
+  }
+  if (news.did) { lit = now; $('mirror').classList.toggle('fist', news.did === 'collected') }
+  if (now - lit > 1500) $('mirror').classList.remove('fist')
+  put('seen', now - lit < 1500 && news.did !== undefined && lit ? $('mirror').classList.contains('fist') ? 'Fist: collect the garbage' : 'Not now' : news.hands === 0 ? now - alone > 3000 ? 'Hold a hand up, about an arm away' : 'No hand' : news.hands === 1 ? 'One hand: turn' : 'Two hands: come closer')
+}
+$('hands').onclick = watch
+
 let shown = null, classes = 0, grew = 0
 /** The numbers of a moment, when it is over. */
 function numbers(result) {

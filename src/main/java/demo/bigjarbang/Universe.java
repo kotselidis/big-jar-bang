@@ -86,6 +86,14 @@ public class Universe {
     private double[] hole; // where the object is on the map, or null
     private Scene lastScene;
     private boolean rested;
+    private Hands hands; // finds them, once somebody wants that
+    private Grasp grasp = new Grasp();
+    private List<Hands.Hand> shown = List.of();
+    private double[] frame = {1, 1};
+    private long watched; // when the last picture of the camera came
+    private double handsLight;
+    private boolean handsVoice;
+    private boolean greeted;
     private long last;
     private Sky.Star picked;
     private volatile String text = Yours.FIRST;
@@ -240,6 +248,59 @@ public class Universe {
         });
     }
 
+    /** What the hands in one picture want. @param hands how many there are @param did what the fist did: "collected", "nothing", or "" */
+    public record Held(int hands, double yaw, double pitch, double zoom, String did) {
+    }
+
+    /** Gets ready for pictures of a camera. @param news what takes a moment */
+    void hands(boolean voice, java.util.function.Consumer<String> news) throws Exception {
+        var files = Hands.files(news);
+        if (voice) {
+            try {
+                narrator.prepare(Story.HANDS, news);
+            } catch (IOException e) {
+                LOG.warn(e.getMessage()); // one can read it
+                voice = false;
+            }
+        }
+        news.accept("TornadoVM compiles the networks for your GPU. The sky stands still for a few seconds.");
+        boolean speaks = voice;
+        gpu.submit(() -> {
+            if (hands == null) {
+                var next = new Hands(files[0], files[1]);
+                next.warm();
+                hands = next;
+            }
+            handsVoice = speaks;
+            greeted = false;
+            grasp = new Grasp();
+            return null;
+        }).get();
+    }
+
+    /** Looks for hands in a picture of the camera. It is forgotten after that. */
+    Held watch(byte[] rgb, int width, int height) throws Exception {
+        return gpu.submit(() -> {
+            long now = System.nanoTime();
+            if (hands == null || rested) { // the watched JVM measures the GPU, which it must have for itself
+                return new Held(0, 0, 0, 1, "");
+            }
+            shown = hands.find(rgb, width, height);
+            frame = new double[] {width, height};
+            var move = grasp.step(shown, width, Math.min(0.2, (now - watched) / 1e9));
+            watched = now;
+            if (!shown.isEmpty() && !greeted && story != null && story.free() && story.tour() == 0) {
+                greeted = true;
+                story.remark("hands.hello", handsVoice);
+            }
+            return new Held(shown.size(), move.yaw(), move.pitch(), move.zoom(), !move.fist() ? "" : story != null && story.squeeze(handsVoice) ? "collected" : "nothing");
+        }).get();
+    }
+
+    void noHands() {
+        gpu.submit(() -> shown = List.of());
+    }
+
     void rise() {
         gpu.submit(() -> {
             if (story != null) {
@@ -354,6 +415,11 @@ public class Universe {
         int[] n = sky.fill(sprites, strokes, heap, time, seconds, story == null ? new Sky.Extra(0, new double[0], false, 0, false, 0, null, 0, 0, 0) : story.extra(cold));
         if (fall != null) {
             n[0] = fall.fill(sprites, n[0], hole, middle, right, up, far, time);
+        }
+        boolean seen = !shown.isEmpty() && System.nanoTime() - watched < 400_000_000L;
+        handsLight += ((seen ? 1 : 0) - handsLight) * (1 - Math.exp(-9 * seconds));
+        if (seen) {
+            Hands.fill(shown, sprites, strokes, n, frame[0], frame[1], middle, right, up, far, handsLight);
         }
         view.set(15, n[0]);
         view.set(16, n[1]);
@@ -502,6 +568,9 @@ public class Universe {
         gpu.submit(() -> {
             if (living != null) {
                 living.close();
+            }
+            if (hands != null) {
+                hands.close();
             }
             for (var p : new TornadoExecutionPlan[] {plan, crowded}) {
                 if (p != null) {

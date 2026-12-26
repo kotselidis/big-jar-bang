@@ -15,6 +15,8 @@ Everything that lights up is something that a real JVM just did, and the page al
 
 ![Results come back from the GPU](media/gpu.jpg)
 
+![Two hands made of stars hold the sky](media/hands.jpg)
+
 ![The bits of one object: its header with the hash code, its class, and its fields](media/object.jpg)
 
 ## Start
@@ -29,7 +31,7 @@ jbang bigjarbang@kotselidis/big-jar-bang
 
 When it is ready, the terminal says so: open http://localhost:8150. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
-The narrator's voice is a download of 164 MB, when she speaks for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare what she says, but only once.
+The narrator's voice is a download of 164 MB, when she speaks for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare what she says, but only once. The networks that find your hands are 8 MB, when you use your hands for the first time.
 
 In a clone of this repository, `./run.sh` builds with Maven instead, and runs the tests. `PORT` changes the port, and `GPU_MEMORY` how much GPU memory the picture may use at most (2GB).
 
@@ -47,6 +49,7 @@ The buttons at the bottom make something happen in the JVM that is running, and 
 
 And there is more:
 
+- **Use hands**: hold the sky in your hands, in front of your camera. Move one hand to turn it, and two apart to come closer. Make a fist, and the garbage collector really comes. Two neural networks find your fingers, in Java on the GPU with jitNN. The pictures of the camera go to the demo on your own computer and nowhere else, and none is kept.
 - **Look into a program that already runs**: pick any Java program on your computer, and its universe appears, with the classes and the machine code that it has right now. Use the program, and watch what lights up. *Catch the next pause* waits for its garbage collector, and shows the pause slowly.
 - **Throw a jar** anywhere on the page. *Look inside* loads its classes and runs none of its code. *Run it* starts its main class, and you see which classes it really needs.
 - **Look around**: drag to turn, scroll to come closer, and click a star or a part of the JVM to read what the JVM itself wrote about it. You can move the box with your method, or close it.
@@ -72,6 +75,7 @@ The page can only be opened on your own computer, and your code and jars stay th
 | Cloud below | The heap, with a place for every part of it: green for new objects, pink for survivors, purple for old ones |
 | Everything turns to ice | A pause: all Java threads stand still |
 | Block of lights | 4,096 bytes of the heap, brighter for more bits that are 1. The colored ones are the object that you fall into |
+| Blue or pink hand | Your own hand, 21 points of it. It is pink when it is a fist |
 | Comet | One virtual thread, from its beginning to its end |
 | Spark around your method | A part of the work that a thread has finished: 11 million calls |
 
@@ -116,12 +120,13 @@ These are from one run each, while other programs were busy too. In other runs, 
 - [Narrator.java](src/main/java/demo/bigjarbang/Narrator.java): the voice, made on the CPU by [jinfer](https://github.com/qxoticai/qxotic). Her lines are in [lines.txt](src/main/resources/story/lines.txt), and how they sound in `speech.txt`. After a change, run `scripts/speak.py`.
 - [Visit.java](src/main/java/demo/bigjarbang/Visit.java): how it looks into a program that already runs.
 - [Fall.java](src/main/java/demo/bigjarbang/Fall.java): the way into an object, and what each of its bits is for.
+- [Hands.java](src/main/java/demo/bigjarbang/Hands.java) finds hands in a picture, and [Grasp.java](src/main/java/demo/bigjarbang/Grasp.java) says what they want.
 - [Music.java](src/main/java/demo/bigjarbang/Music.java): the music.
 
 ## Credits
 
-[TornadoVM](https://github.com/beehive-lab/TornadoVM) runs Java on the GPU, [Quarkus](https://quarkus.io) serves the page, and [jinfer](https://github.com/qxoticai/qxotic) runs [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech network with 82 million parameters under the Apache License 2.0. The narrator is a synthetic voice.
+[TornadoVM](https://github.com/beehive-lab/TornadoVM) runs Java on the GPU, [Quarkus](https://quarkus.io) serves the page, and [jitNN](https://github.com/beestream-ai/jitNN) finds your hands with the two networks of Google's [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe), in the [ONNX version of OpenCV Zoo](https://github.com/opencv/opencv_zoo) under the Apache License 2.0, and [jinfer](https://github.com/qxoticai/qxotic) runs [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech network with 82 million parameters under the Apache License 2.0. The narrator is a synthetic voice.
 
 ## License
 
-[Apache License 2.0](LICENSE). The libraries and the voice have their own licenses.
+[Apache License 2.0](LICENSE). The libraries, the voice and the networks have their own licenses.

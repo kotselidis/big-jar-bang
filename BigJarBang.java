@@ -9,12 +9,16 @@
 //DEPS io.github.beehive-lab:tornado-runtime:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-drivers-cuda:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-drivers-metal:8.3.1-jdk22plus
+//DEPS ai.beestream:jitnn-onnx:0.3.0
 //DEPS com.qxotic:jinfer-kokoro:0.4.1
 //DEPS com.qxotic:jam-native:0.4.1
 //SOURCES src/main/java/demo/bigjarbang/Door.java
 //SOURCES src/main/java/demo/bigjarbang/Event.java
 //SOURCES src/main/java/demo/bigjarbang/Eye.java
 //SOURCES src/main/java/demo/bigjarbang/Fall.java
+//SOURCES src/main/java/demo/bigjarbang/Grasp.java
+//SOURCES src/main/java/demo/bigjarbang/Hands.java
+//SOURCES src/main/java/demo/bigjarbang/HandSocket.java
 //SOURCES src/main/java/demo/bigjarbang/Living.java
 //SOURCES src/main/java/demo/bigjarbang/Machine.java
 //SOURCES src/main/java/demo/bigjarbang/Main.java

@@ -81,7 +81,7 @@ body.editing #sky { opacity: .3; } body.editing #names { visibility: hidden; }
 #catch { position: fixed; inset: 14px; border: 2px dashed var(--gold); border-radius: 16px; background: rgb(8 11 18 / .6); display: grid; place-items: center; font-size: 28px; font-weight: 600; pointer-events: none; }
 #legend i.coral { background: #ff9a62; }
 #panel.box #mine { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } #panel.box .code { width: 100%; } #panel.box #mine .go { margin: 0; } #panel.box #listen, #panel.box kbd { display: none; } #panel.box #pick { margin: 2px 0 0; }
-@media (max-width: 1400px) { #ways button { font-size: 14px; padding-left: 11px; padding-right: 11px; } }
+@media (max-width: 1700px) { #ways button { font-size: 14px; padding-left: 11px; padding-right: 11px; } }
 #setup { margin: 8px 0 0 -8px; padding: 5px 8px; border-radius: 8px; background: rgb(5 8 14 / .72); color: var(--quiet); } #setup h2 { font-size: inherit; font-weight: 650; color: #fff; margin: 0; } #setup dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 2px 0 0; } #setup dt { color: #c4cedb; } #setup dd { margin: 0; }
 body.numbers #caption { left: 32px; right: 480px; width: auto; transform: none; } body.numbers.beside #caption { right: 862px; }
 @media (max-width: 1250px) { body.numbers #caption, body.numbers.beside #caption { right: 32px; bottom: auto; top: 130px; } }
@@ -94,3 +94,7 @@ body.numbers #caption { left: 32px; right: 480px; width: auto; transform: none; 
 #object dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0; font-size: 14px; } #object dt { color: #b4c1d3; } #object dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; }
 body.deep #newest { display: none; }
 @media (max-width: 1500px) { body.deep #panel.box { width: 284px; right: 16px; } #star { font-size: 12px; padding: 8px 10px; } #object .quiet { display: none; } #object dl { grid-template-columns: 1fr; gap: 0; } #object dd { text-align: left; margin-bottom: 4px; } }
+#tech .hands { display: none; } body.hands #tech .hands { display: block; }
+#mirror { position: fixed; right: 28px; top: 196px; width: 190px; margin: 0; font-size: 13px; color: #c4cedb; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
+#mirror video { display: block; width: 100%; transform: scaleX(-1); border-radius: 10px; border: 1px solid rgb(255 255 255 / .2); opacity: .8; } #mirror.fist video { border-color: #ff6fb8; box-shadow: 0 0 18px #ff6fb8; } #mirror figcaption { margin-top: 4px; }
+@media (max-height: 800px) { #mirror { top: 184px; width: 130px; } #mirror figcaption { font-size: 12px; margin-top: 2px; } }

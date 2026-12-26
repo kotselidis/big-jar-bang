@@ -67,3 +67,5 @@ deep.again|It is the same hash code as before. It only has to be read from the h
 deep.moved|The garbage collector carried it to another place in the heap. And now the header says that it is older.
 deep.old|It moved once more, and now it lives among the old objects.
 deep.stayed|This time, it stayed where it is. The collector leaves old objects alone for longer.
+hands.hello|I see your hands. Move one to turn the sky, and use two to come closer. And if you make a fist, the garbage collector comes.
+hands.fist|That was your fist. The garbage collector came, and the whole program stood still for a moment.
