@@ -45,7 +45,6 @@ The buttons at the bottom make something happen in the JVM that is running, and 
 And there is more:
 
 - **Look into a program that already runs**: pick any Java program on your computer, and its universe appears, with the classes and the machine code that it has right now. Use the program, and watch what lights up. *Catch the next pause* waits for its garbage collector, and shows the pause slowly.
-- **Make a short film**: your method, a lost bet, a pause, a million threads and the GPU, in a little more than a minute, with the narrator, the music and the measured numbers. Your browser records it, and you can save it to share.
 - **Throw a jar** anywhere on the page. *Look inside* loads its classes and runs none of its code. *Run it* starts its main class, and you see which classes it really needs.
 - **Look around**: drag to turn, scroll to come closer, and click a star or a part of the JVM to read what the JVM itself wrote about it. You can move the box with your method, or close it.
 - **Music**: a soft piece of three minutes, added up by the GPU. It steps back while the narrator speaks, and you can turn it off.

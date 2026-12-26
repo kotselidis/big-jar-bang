@@ -150,16 +150,6 @@ class BigJarBangTest {
         }
     }
 
-    /** A minute with everything in it, and its numbers at the end. */
-    @Test
-    void theFilmHasEveryScene() throws Exception {
-        var last = new Story[1];
-        var said = play(Story.FILM, last);
-        assertEquals(9, said.size(), String.join("\n", said));
-        assertTrue(said.getLast().startsWith("All of this really happened"), said.getLast());
-        assertEquals(5, last[0].result().rows().size());
-    }
-
     /** Somebody's program: it is not ours, so it must go on as if nobody had been there. */
     @ParameterizedTest
     @ValueSource(strings = {"-XX:+UseG1GC", "-XX:+UseSerialGC"})

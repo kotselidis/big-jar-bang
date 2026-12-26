@@ -42,7 +42,7 @@ public class Narrator {
     private static final Logger LOG = Logger.getLogger("BigJarBang");
     private static final String FROM = "https://huggingface.co/simonfxr/kokoro.cpp-GGUF/resolve/c64650d0950e0b718b6eeb2f18620e25daf5c90b/";
     private static final double SPEED = 0.9; // calm
-    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "film.", "inside."};
+    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "inside."};
 
     /** Something she says. @param key of the sound, or "" without a voice @param seconds that it takes, which may not be known yet */
     record Clip(String key, String text, CompletableFuture<Double> seconds) {

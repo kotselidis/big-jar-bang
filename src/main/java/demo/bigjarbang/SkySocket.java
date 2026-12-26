@@ -104,7 +104,7 @@ public class SkySocket {
     private void run(Wish wish, WebSocketConnection from) {
         int turn = turns.incrementAndGet();
         try {
-            int tour = wish.tour == null ? 0 : wish.tour == Story.FILM ? Story.FILM : Math.clamp(wish.tour, 0, 3);
+            int tour = wish.tour == null ? 0 : Math.clamp(wish.tour, 0, 3);
             boolean voice = Boolean.TRUE.equals(wish.voice) && tour > 0;
             String silent = voice ? prepare(tour, turn, from) : null;
             if (turns.get() != turn) {

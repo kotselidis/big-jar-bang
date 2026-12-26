@@ -18,11 +18,6 @@ final class Story {
     private static final double FASTEST = 25;
     private static final double PAUSE = 1.0; // seconds between two lines
 
-    /** A film has less time. */
-    private double pause() {
-        return tour == FILM ? 0.35 : PAUSE;
-    }
-
     /** Where one looks at, and from how far. */
     record View(double x, double y, double z, double distance) {
     }
@@ -91,7 +86,6 @@ final class Story {
     private final Thrown jar; // or null
     private final boolean jarRuns;
     private boolean jarOver;
-    private final List<String[]> credits = new ArrayList<>(); // the numbers at the end of the film
 
     /** The story of a jar. @param runs false if its classes are only loaded */
     Story(Living living, Sky sky, Narrator narrator, Thrown jar, boolean runs) {
@@ -116,15 +110,6 @@ final class Story {
             case 1 -> plan("one.work", '1');
             case 2 -> plan("all.work", 'm');
             case 3 -> plan("gpu.work", 'c');
-            case FILM -> {
-                for (char part : "sgtc".toCharArray()) {
-                    agenda.add(() -> {
-                        ask(part);
-                        return null;
-                    });
-                }
-                agenda.add(() -> clip("film.end", 0));
-            }
             default -> { }
         }
         this.sky = sky;
@@ -132,9 +117,8 @@ final class Story {
     }
 
     private static final String MOMENTS = "sgtmcp";
-    /** The numbers of two more stories: a minute with everything in it, and a visit to somebody's program. */
-    static final int FILM = 10;
-    static final int VISIT = 11;
+    /** The number of one more story: a visit to somebody's program. */
+    static final int VISIT = 10;
 
     /** A visit to a program that already runs. */
     Story(Living living, Sky sky, Narrator narrator, boolean voice) {
@@ -187,7 +171,6 @@ final class Story {
 
     private void endTour() {
         tour = 0;
-        credits.clear();
         agenda.clear();
         talk = null;
     }
@@ -241,11 +224,11 @@ final class Story {
         for (String id : ids) {
             clips.add(clip(id, id.equals("jvm.heap") ? living.megabytes("Heap Max Capacity") / 1024.0 : 0));
         }
-        double seconds = clips.stream().mapToDouble(c -> c.lasts() + pause()).sum();
+        double seconds = clips.stream().mapToDouble(c -> c.lasts() + PAUSE).sum();
         double slower = round(seconds * 1e9 / Math.max(1, to - from));
         double begin = from;
         for (var clip : clips) {
-            double end = clip == clips.getLast() ? to : begin + (to - from) * (clip.lasts() + pause()) / seconds;
+            double end = clip == clips.getLast() ? to : begin + (to - from) * (clip.lasts() + PAUSE) / seconds;
             scenes.add(new Scene(begin, () -> end, slower, view, 0, clip::text, clip));
             begin = end;
         }
@@ -259,7 +242,7 @@ final class Story {
 
     /** Time stands almost still while she speaks. */
     private void tellAt(double moment, View view, Narrator.Clip clip) {
-        scenes.add(new Scene(moment, () -> moment, 1e6, view, clip.lasts() + pause(), clip::text, clip));
+        scenes.add(new Scene(moment, () -> moment, 1e6, view, clip.lasts() + PAUSE, clip::text, clip));
     }
 
     /** Whether somebody may ask for a moment. */
@@ -317,14 +300,6 @@ final class Story {
         at = first.at() - 0.15e6;
         begun = true;
         double end = gold == null ? yours.at() + 3e6 : gold.at();
-        if (tour == FILM) {
-            tell(at, yours.at(), ALL, "film.birth");
-            tell(yours.at(), end, METHOD, "film.gold");
-            if (gold != null) {
-                credits.add(new String[] {"From a new method to the best machine code", String.format(Locale.ROOT, "%.1f ms", (gold.at() - yours.at()) / 1e6)});
-            }
-            return;
-        }
         if (tour > 1) { // the short way
             tell(at, end, ALL, setup(tour == 2 ? "all.birth" : "gpu.birth"));
             return;
@@ -460,15 +435,6 @@ final class Story {
                 double end = again == null ? lost.at() + 3e6 : again.at();
                 boolean quick = blue != null && blue.at() < end;
                 double turn = quick ? blue.at() : end;
-                if (tour == FILM) {
-                    tell(lost.at() - (end - lost.at()) * 0.1, end, METHOD, "film.bet");
-                    if (again != null) {
-                        credits.add(new String[] {"To recover from a lost bet", String.format(Locale.ROOT, "%.1f ms", (end - lost.at()) / 1e6)});
-                    }
-                    prepared = true;
-                    coming = new Result("", List.of(), "");
-                    return;
-                }
                 tell(lost.at() - (turn - lost.at()) * 0.15, turn, METHOD, "bet.lost");
                 if (quick) {
                     tell(turn, end, METHOD, "bet.blue");
@@ -508,13 +474,6 @@ final class Story {
                 }
                 var first = pauses.get(most);
                 double stop = first.at() - first.size();
-                if (tour == FILM) {
-                    tell(most == 0 ? from.at() : pauses.get(most - 1).at(), stop, HEAP, "film.fill");
-                    tell(stop, first.at(), HEAP, "film.stop");
-                    credits.add(new String[] {"Longest pause for " + String.format(Locale.ROOT, "%.1f GB", done.number(0) / 1e9) + " of garbage", String.format(Locale.ROOT, "%.1f ms", first.size() / 1e6)});
-                    coming = new Result("", List.of(), "");
-                    return;
-                }
                 tell(most == 0 ? from.at() : pauses.get(most - 1).at(), stop, HEAP, "garbage.fill");
                 tell(stop, first.at(), HEAP, "garbage.stop");
                 tellAt(first.at(), HEAP, clip("garbage.go", first.size() / 1e6));
@@ -553,18 +512,11 @@ final class Story {
             case 't' -> {
                 flock = living.said("threads", asked);
                 var started = living.said("threads-started", asked);
-                if (flock == null || started == null || tour == FILM && living.said("threads-done", asked) == null) {
+                if (flock == null || started == null) {
                     return;
                 }
                 prepared = true;
                 double from = flock.at();
-                if (tour == FILM) {
-                    tell(from, started.at(), FLOCK, "film.million");
-                    double done = living.said("threads-done", asked).at();
-                    scenes.add(new Scene(started.at(), () -> done, Math.min(1, 5e9 / (done - started.at())), FLOCK, 0, () -> ""));
-                    coming = new Result("", List.of(), "");
-                    return;
-                }
                 tell(from, started.at(), FLOCK, "million.begin");
                 var sleep = clip("million.sleep", 0);
                 scenes.add(new Scene(started.at(), () -> {
@@ -601,15 +553,6 @@ final class Story {
                 double there = back - last.number(4);
                 verdict = cores >= warm ? clip("gpu.faster", cores / warm) : clip("gpu.slower", 0);
                 double compiled = first.at() + first.number(1);
-                if (tour == FILM) {
-                    verdict = null;
-                    tell(from.at(), end, ACROSS, "film.tornado");
-                    tell(begin, last.at() + last.number(0), BRIDGE, "film.gpu");
-                    credits.add(cores >= warm ? new String[] {"The GPU against all " + (int) measured.number(0) + " CPU cores", Narrator.shown(cores / warm) + "× as fast"}
-                            : new String[] {"All " + (int) measured.number(0) + " CPU cores against the GPU", Narrator.shown(warm / cores) + "× as fast"});
-                    coming = new Result("", List.of(), "");
-                    return;
-                }
                 if (!known) {
                     tell(from.at(), first.at(), ACROSS, "gpu.classes");
                     tell(first.at(), compiled, ACROSS, "gpu.compile");
@@ -667,17 +610,14 @@ final class Story {
         if (wish == 't' && flock != null) {
             var times = flockTimes();
             if (times != null) {
-                verdict = tour == FILM ? null : clip("million.end", times[0] / 1e6);
-                if (tour == FILM) {
-                    credits.add(new String[] {"To start a million threads", String.format(Locale.ROOT, "%.2f s", times[0] / 1e6)});
-                }
+                verdict = clip("million.end", times[0] / 1e6);
                 coming = new Result("One million virtual threads", List.of(new String[] {"All started after", String.format(Locale.ROOT, "%.2f s", times[0] / 1e6)},
                         new String[] {"The first one ended after", String.format(Locale.ROOT, "%.2f s", times[1] / 1e6)}, new String[] {"The last one ended after", String.format(Locale.ROOT, "%.2f s", times[2] / 1e6)}),
                         times[0] < times[1] ? "So for a while, all million were there at the same time. Each one wrote down its own beginning and end. The way that it flies is ours."
                                 : "Each one wrote down its own beginning and end. The way that it flies is ours.");
             }
         }
-        result = coming != null && !coming.title.isEmpty() && tour != FILM ? coming : null;
+        result = coming != null && !coming.title.isEmpty() ? coming : null;
         coming = null;
         wish = 0;
     }
@@ -735,7 +675,7 @@ final class Story {
             } else {
                 held += seconds;
                 speed = 1 / scene.slower;
-                if (held < scene.hold || scene.clip != null && spoken < scene.clip.lasts() + pause() * 0.8) { // she always finishes
+                if (held < scene.hold || scene.clip != null && spoken < scene.clip.lasts() + PAUSE * 0.8) { // she always finishes
                     at = Math.min(at + speed * seconds * 1e9, Math.max(at, present));
                 } else {
                     scene = null;
@@ -748,7 +688,7 @@ final class Story {
             if (coming != null) {
                 finish();
             }
-            speed = Math.min(Math.max(FASTEST, (present - at) / (tour == FILM ? 1e9 : 2.5e9)), Math.max(speed, 1e-4) * Math.exp((tour == FILM ? 10 : 4.2) * seconds));
+            speed = Math.min(Math.max(FASTEST, (present - at) / 2.5e9), Math.max(speed, 1e-4) * Math.exp(4.2 * seconds));
             at += speed * seconds * 1e9;
             if (at >= present) {
                 at = Math.max(before, present);
@@ -789,15 +729,12 @@ final class Story {
         }
         if (talk != null) {
             talked += talk.seconds().isDone() ? seconds : 0;
-            if (talked < talk.lasts() + pause()) {
+            if (talked < talk.lasts() + PAUSE) {
                 return;
             }
             talk = null;
         }
         if (agenda.isEmpty()) {
-            if (tour == FILM) {
-                result = new Result("One JVM, one small method", List.copyOf(credits), "Really measured, and shown in slow motion. The waiting between the scenes is cut out.");
-            }
             endTour();
             return;
         }
@@ -877,11 +814,6 @@ final class Story {
 
     boolean waits() {
         return wish != 0 && !prepared && wish != 'p'; // for a pause one waits in the present
-    }
-
-    /** Whether there is nothing to see for a film. */
-    boolean cut() {
-        return !begun || waits();
     }
 
     Result result() {

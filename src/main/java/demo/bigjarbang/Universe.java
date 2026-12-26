@@ -42,8 +42,8 @@ public class Universe {
     public record Label(double x, double y, String text, String about, String kind) {
     }
 
-    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" @param cut nothing to see for a film */
-    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit, boolean cut) {
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit) {
     }
 
     /** @param lines what the JVM wrote about it, word for word */
@@ -341,8 +341,8 @@ public class Universe {
             star.depth = at[2];
         }
         var newest = sky.newest();
-        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "", true)
-                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name, story.cut());
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "")
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name);
     }
 
     /** Takes over what the million threads wrote down until now. */

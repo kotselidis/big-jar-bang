@@ -52,12 +52,3 @@ pause.work|Now we wait for the garbage collector. As soon as it stops the progra
 pause.stop|Now. Every Java thread stands still, while the collector does its work.
 pause.go|And the program goes on. It stood still for {n} milliseconds.
 pause.none|For half a minute, there was no pause at all. This program does not make much garbage right now.
-film.birth|This is a Java virtual machine, in the first milliseconds of its life. Every star is a class.
-film.gold|And this is one small method. It gets hot, turns blue, and then gold: the best machine code that this JVM can make.
-film.bet|One surprising number, and the machine code is thrown away. A moment later, a new one takes its place.
-film.fill|New objects fill the heap.
-film.stop|And time stands still, while the collector saves what is still needed.
-film.million|Here come a million threads.
-film.tornado|TornadoVM carries the same method to the graphics processor.
-film.gpu|Over there, four million threads share a billion calls.
-film.end|All of this really happened, and all of it was Java.
