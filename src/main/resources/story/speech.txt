@@ -67,8 +67,20 @@ deep.again|8acb9144|ˌɪt ɪz ðə sˈAm hˈæʃ kˈOd æz bəfˈɔɹ. ˌɪt ˈO
 deep.moved|67106cc3|ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈɛɹid ɪt tʊ ənˈʌðəɹ plˈAs ɪn ðə hˈip. ˌænd nˈW ðə hˈɛdəɹ sˈɛz ðæt ɪt ɪz ˈOldəɹ.
 deep.old|7bb7c48e|ˌɪt mˈuvd wˈʌns mˈɔɹ, ænd nˈW ɪt lˈɪvz əmˈʌŋ ði ˈOld ˈɑbʤəkts.
 deep.stayed|49ced32a|ðˌɪs tˈIm, ɪt stˈAd wˌɛɹ ɪt ɪz. ðə kəlˈɛktəɹ lˈivz ˈOld ˈɑbʤəkts əlˈOn fɔɹ lˈɔŋɡəɹ.
-hands.hello|752d5202|ˌI sˈi jʊɹ hˈændz. mˈuv wˈʌn tə tˈɜɹn ðə skˈI, ænd jˈuz tˈu tə kˈʌm klˈOsəɹ. ˌænd ɪf ju mˌAk ɐ fˈɪst, ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈʌmz.
+hands.hello|b43cc81a|ˌI sˈi jʊɹ hˈændz. mˈuv wˈʌn tə tˈɜɹn ðə skˈI, ænd jˈuz tˈu tə kˈʌm klˈOsəɹ. pˈɪnʧ ɐ stˈɑɹ bətwˈin tˈu fˈɪŋɡəɹz, ænd pˈʊl ɪt ˈWt ʌv ðə skˈI.¦ˌænd ɪf ju mˌAk ɐ fˈɪst, ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈʌmz.
 hands.fist|124e94ea|ðˈæt wʌz jʊɹ fˈɪst. ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ kˈAm, ænd ðə hˈOl pɹˈOɡɹˌæm stˈʊd stˈɪl fɔɹ ɐ mˈOmᵊnt.
+code.work|b767bd6e|nˈW wi fˈɔl ˈɪntu jʊɹ ˈOn mˈɛθəd. ˌɪt hæz mˈɔɹ ðən wˈʌn ʃˈAp, ænd mˈOst pˈipᵊl ˈOnli ˈɛvəɹ sˈi ðə fˈɜɹst.
+code.java|9a5a021c|ðˌɪs ɪz wˌʌt ju ɹˈOt. pˈipᵊl kæn ɹˈid ɪt, bˌʌt nˈO məʃˈin kæn ɹˈʌn ɪt lˈIk ðˈɪs.
+code.bytes|abb14bbb|ˌænd ðɪs ɪz wˌʌt ðə kəmpˈIləɹ mˌAd ʌv ɪt: bˈIt kˈOd. vˈɛɹi smˈɔl stˈɛps, wˈʌn ˈæftəɹ ði ˈʌðəɹ, fɔɹ ɐ məʃˈin ðæt ɪɡzˈɪsts ˈOnli ɪn sˈɔftwˌɛɹ. ðə vˈɜɹʧəwəl məʃˈin.
+code.gpu|1283b570|ˌænd ðɪs ɪz ðə sˈAm mˈɛθəd wˈʌns mˈɔɹ. tɔɹnˈAdO vˈi ˈɛm ɹˈɛd ðə bˈIt kˈOd, ænd ɹˈOt ðɪs pɹˈOɡɹˌæm fɔɹ jʊɹ ɡɹˈæfɪks pɹˈɑsˌɛsəɹ, ɐ mˈOmᵊnt əɡˈO.
+code.end|93dd6586|wˈʌn mˈɛθəd, ænd ju ɹˈOt ɪt ˈOnli wˈʌns. nˈW lˈʊk əɹˈWnd. pˈYnt æt ɐ lˈIn ʌv ʤˈɑvə, tə sˈi ɪts bˈIt kˈOd.
+code.none|b21168d9|tɔɹnˈAdO vˈi ˈɛm kʊd nˌɑt ɹˈIt ɐ pɹˈOɡɹˌæm fɔɹ ɐ ɡɹˈæfɪks pɹˈɑsˌɛsəɹ hˈɪɹ. bˌʌt ju kæn lˈʊk əɹˈWnd. pˈYnt æt ɐ lˈIn ʌv ʤˈɑvə, tə sˈi ɪts bˈIt kˈOd.
+bangs.start|f92d1b93|tˈu vˈɜɹʧəwəl məʃˈinz, sˈId bI sˈId. ðˌA ɹˈʌn ðə sˈAm smˈɔl wˈɛb sˈɜɹvəs, ænd ðA stˈɑɹt æt ðə sˈAm mˈOmᵊnt.
+bangs.left|1d44a10e|ˌɔn ðə lˈɛft ɪz ɐ nˈɔɹmᵊl stˈɑɹt. ðə klˈæsᵻz kˈʌm wˈʌn ˈæftəɹ ði ˈʌðəɹ. ˈiʧ ˈɔɹᵊnʤ stˈɑɹ hæd tə bi fˈWnd, ɹˈid ænd ʧˈɛkt fˈɜɹst.
+bangs.right|babb0193|ˌɔn ðə ɹˈIt, ʤˈɑvə ɹəmˈɛmbəɹz ɐn ˈɜɹliəɹ ɹˈʌn. ˌɪt hæz ɐ kˈæʃ, ænd nˈɪɹli ˈɔl klˈæsᵻz ɑɹ ðɛɹ æt wˈʌns.
+bangs.first|c9989e7b|ðˈɛɹ. ðə ɹˈIt wˈʌn hæz ˌɔlɹˈɛdi ˈænsəɹd ɪts fˈɜɹst kwˈɛsʧᵊn. ðə lˈɛft wˈʌn ɪz stˈɪl lˈOdɪŋ klˈæsᵻz.
+bangs.end|2d955ab1|ˌænd nˈW ðə lˈɛft wˈʌn hæz ˈænsəɹd tˈu. wˌɪð ðə kˈæʃ, ðə sˈAm pɹˈOɡɹˌæm wʌz # tˈImz æz fˈæst. nˈʌθɪŋ ɪn ɪts kˈOd wʌz ʧˈAnʤd.
+bangs.same|2f4297d5|ˌænd nˈW bˈOθ hæv ˈænsəɹd. ðˌɪs tˈIm, ðə kˈæʃ dˈɪd nˌɑt hˈɛlp. ðˈæt kæn hˈæpən wˌɛn ðə kəmpjˈuTəɹ ɪz bˈɪzi.
 =zero|0|zˈɪɹO
 =one|0|wˈʌn
 =two|0|tˈu

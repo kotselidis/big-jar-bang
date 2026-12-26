@@ -38,16 +38,45 @@ final class Far {
         }
     }
 
+    static void near(KernelContext gpu, FloatArray in, FloatArray out, int count) {
+        int id = gpu.globalIdx;
+        if (id < count) {
+            out.set(id, mine(in.get(id)));
+        }
+    }
+
+    /** Runs the method once on the GPU, for a few numbers, so that TornadoVM writes its program. */
+    static void write() {
+        FloatArray in = new FloatArray(64);
+        FloatArray out = new FloatArray(64);
+        for (int i = 0; i < 64; i++) {
+            in.set(i, i);
+        }
+        WorkerGrid1D grid = new WorkerGrid1D(64);
+        grid.setLocalWork(64, 1, 1);
+        TaskGraph graph = new TaskGraph("near").transferToDevice(DataTransferMode.EVERY_EXECUTION, in)
+                .task("mine", Far::near, new KernelContext(), in, out, 64).transferToHost(DataTransferMode.EVERY_EXECUTION, out);
+        try (TornadoExecutionPlan plan = new TornadoExecutionPlan(graph.snapshot())) {
+            plan.withGridScheduler(new GridScheduler("near.mine", grid)).execute();
+            Life.say("wrote");
+        } catch (Throwable t) {
+            Life.say("wrote-nothing " + reason(t));
+        }
+    }
+
+    private static String reason(Throwable t) {
+        while (t.getCause() != null) {
+            t = t.getCause();
+        }
+        return String.valueOf(t.getMessage()).lines().findFirst().orElse(t.getClass().getSimpleName());
+    }
+
     static void run(Ears ears) throws InterruptedException {
         ears.rest();
         try {
             measure();
         } catch (Throwable t) {
-            Throwable why = t;
-            while (why.getCause() != null) {
-                why = why.getCause();
-            }
-            Life.say("gpu-failed " + String.valueOf(why.getMessage()).lines().findFirst().orElse(why.getClass().getSimpleName()));
+            Life.say("gpu-failed " + reason(t));
         }
         Life.say("rested");
     }

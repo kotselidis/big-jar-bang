@@ -28,7 +28,8 @@
     <div class="go"><button id="run" class="main">Run <kbd></kbd></button></div>
   <div class="go" id="tours" role="group" aria-labelledby="listen"><span id="listen">Or let a narrator show you</span>
     <button data-tour="1">One core</button><button data-tour="2">All cores</button><button data-tour="3">The GPU</button></div>
-  <div id="others"><button id="pick" class="link">Throw a jar into the sky</button>
+  <div id="others"><button data-twins class="link">Start two JVMs side by side</button>
+  <button id="pick" class="link">Throw a jar into the sky</button>
   <button id="visit" class="link">Look into a program that already runs</button></div>
   </div>
   <div id="jar" hidden>
@@ -51,6 +52,13 @@
     <p class="quiet">Use the program, and watch what lights up. Its JVM writes a log for you until you leave.</p>
     <div class="go"><button id="leave" class="main">Leave it alone</button></div>
   </div>
+  <div id="pair" hidden>
+    <p>The same small web service, twice. On the right, Java has an ahead-of-time cache from a practice run.</p>
+    <p><i class="orange"></i>had to be found, read and checked<br><i class="white"></i>was ready in a file</p>
+    <p>Try it with your own program, with JDK 25:</p>
+    <pre>java -XX:AOTCacheOutput=app.aot -jar app.jar
+java -XX:AOTCache=app.aot -jar app.jar</pre>
+  </div>
   <div id="object" hidden>
     <pre id="star"></pre>
     <dl><dt>Address</dt><dd id="address"></dd><dt>In the heap</dt><dd id="region"></dd><dt>Moved</dt><dd id="moves"></dd></dl>
@@ -59,6 +67,11 @@
   <p id="said" role="status"></p>
   <input type="file" id="file" accept=".jar" hidden>
 </section>
+<div id="shapes" hidden>
+  <section id="asjava"><h2>Java</h2><p>What you wrote</p><div class="lines"></div></section>
+  <section id="asbytes"><h2>Bytecode</h2><p>What javac made of it, from the class file that runs. The words are ours</p><table><tbody></tbody></table></section>
+  <section id="asgpu"><h2>GPU program</h2><p>What TornadoVM wrote for your graphics processor. Its parameters are left out</p><pre></pre></section>
+</div>
 <div id="ways" hidden>
   <div id="moments" role="group" aria-label="What should happen now?">
     <button data-moment="s">Send a surprising number</button>
@@ -66,6 +79,7 @@
     <button data-moment="m">Use all cores</button>
     <button data-moment="t">Start a million threads</button>
     <button data-moment="c">Send it to the GPU</button>
+    <button data-moment="d">Fall into your method</button>
     <button data-moment="o">Fall into an object</button>
     <button data-moment="p" hidden>Catch the next pause</button>
   </div>
@@ -76,6 +90,16 @@
     <button data-touch="H">Ask for its hash code</button>
     <button data-touch="C">Let the collector move it</button>
     <button id="rise">Back to the sky</button>
+  </div>
+  <div id="pairs" role="group" aria-label="What next?" hidden>
+    <button data-twins>Start two new ones</button>
+    <button id="single">Back to the method</button>
+  </div>
+  <div id="views" role="group" aria-label="Which shape of your method?" hidden>
+    <button data-shape="1">Java</button>
+    <button data-shape="2">Bytecode</button>
+    <button data-shape="3">GPU program</button>
+    <button id="up">Back to the sky</button>
   </div>
   <div id="more">
     <button id="edit" aria-pressed="false">Method</button>

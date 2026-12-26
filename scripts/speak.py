@@ -3,6 +3,7 @@
 Run it again after a change in lines.txt:
   uv venv -p 3.12 v && uv pip install -p v/bin/python 'misaki[en]' 'torch<2.9' pip && v/bin/python -m spacy download en_core_web_sm
   v/bin/python scripts/speak.py
+and then scripts/voice.sh, which makes the sound.
 """
 import re, zlib
 from pathlib import Path

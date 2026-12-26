@@ -12,8 +12,8 @@ import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
  */
 final class Fall {
 
-    /** What the page writes over the picture, and where. Places are parts of the picture. @param bits a text of 0 and 1 for each row @param kinds what each bit belongs to @param words what is written over a row: text and kind @param numbers for each bit how to ask for it, or -1 @param show 0 to 1 */
-    public record Inside(double x, double y, double pitch, double gap, double row, List<String> bits, List<String> kinds, List<List<String[]>> words, List<int[]> numbers, double show, String address, String region, int moved, int planets, String heat, boolean shines, boolean locked, boolean ready) {
+    /** What the page writes over the picture, and where. Places are parts of the picture. @param bits a text of 0 and 1 for each row @param kinds what each bit belongs to @param words what is written over a row: text and kind @param numbers for each bit how to ask for it, or -1 @param show 0 to 1 @param over the bit that a finger points at, or -1 */
+    public record Inside(double x, double y, double pitch, double gap, double row, List<String> bits, List<String> kinds, List<List<String[]>> words, List<int[]> numbers, double show, String address, String region, int moved, int over, int planets, String heat, boolean shines, boolean locked, boolean ready) {
     }
 
     /** One look at the memory. @param raw the bits of a reference to it */
@@ -38,6 +38,7 @@ final class Fall {
     private byte[] page = new byte[4096];
     private int start; // of the object in there
     private int moved;
+    private int over = -1;
     private int target;
     private double depth;
     private double speed;
@@ -214,6 +215,21 @@ final class Fall {
         return new double[] {LEFT - wide / 2 + column * PITCH + column / 8 * GAP, top() - row(i / 8) * ROW};
     }
 
+    /** A finger points at a place of the picture, 0 to 1, or null. @return the number of the bit there that one can turn over, or -1 */
+    int point(double[] at) {
+        over = -1;
+        double least = 2.2 * PITCH; // a finger is not as exact as a mouse
+        for (int i = 0; at != null && arrived() && i < 8 * last.bytes.length; i++) {
+            double[] p = place(i);
+            double d = Math.hypot(p[0] - (at[0] - 0.5) / 0.9, p[1] - (0.5 - at[1]) * Universe.HEIGHT / Universe.WIDTH / 0.9);
+            if (number(i) >= 0 && d < least) {
+                least = d;
+                over = number(i);
+            }
+        }
+        return over;
+    }
+
     /** Adds the bytes and the bits to the picture. @param n sprites that are there already @param hole where the object is on the map @param far from the eye to the middle @return how many there are now */
     int fill(FloatArray sprites, int n, double[] hole, double[] middle, double[] right, double[] up, double far, double now) {
         if (last == null) {
@@ -301,7 +317,7 @@ final class Fall {
         double[] first = place(63); // the highest bit of the header
         double tall = scale * Universe.WIDTH / Universe.HEIGHT;
         return new Inside(0.5 + first[0] * scale, 0.5 - first[1] * tall, PITCH * scale, GAP * scale, ROW * tall, bits, kinds, words, numbers, smooth(2.75, 2.98, depth),
-                address() == 0 ? "" : "0x" + Long.toHexString(address()), region, moved, last.planets, String.valueOf(last.heat), last.shines, last.why.equals("locked"), ready && arrived());
+                address() == 0 ? "" : "0x" + Long.toHexString(address()), region, moved, over, last.planets, String.valueOf(last.heat), last.shines, last.why.equals("locked"), ready && arrived());
     }
 
     private List<String[]> words(int row, int from) {

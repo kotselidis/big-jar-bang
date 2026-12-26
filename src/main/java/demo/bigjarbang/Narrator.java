@@ -2,6 +2,7 @@ package demo.bigjarbang;
 
 import com.qxotic.jinfer.models.kokoro.Kokoro;
 import io.quarkus.runtime.ShutdownEvent;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
@@ -20,6 +21,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -29,12 +31,13 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.jboss.logging.Logger;
 
 /**
- * Tells the stories: Kokoro, a speech network, in jinfer, on the CPU. How her lines sound is written down in speech.txt, so nobody has to install a pronunciation program. What she said once is kept as
- * a file, also because the CPU must be quiet while the watched JVM measures.
+ * Tells the stories: Kokoro, a speech network, in jinfer, on the CPU. How her lines sound is written down in speech.txt, so nobody has to install a pronunciation program. What never changes was made
+ * before, and lies in voice.bin. Only a line with a number in it is made when the number is known, and that needs the network, which is downloaded while she already speaks.
  */
 @Singleton
 public class Narrator {
@@ -42,7 +45,10 @@ public class Narrator {
     private static final Logger LOG = Logger.getLogger("BigJarBang");
     private static final String FROM = "https://huggingface.co/simonfxr/kokoro.cpp-GGUF/resolve/c64650d0950e0b718b6eeb2f18620e25daf5c90b/";
     private static final double SPEED = 0.9; // calm
-    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "deep.", "inside.", "hands."};
+
+    /** A line that was made before: a piece of voice.bin. */
+    private record Made(int from, int length, double seconds) {
+    }
 
     /** Something she says. @param key of the sound, or "" without a voice @param seconds that it takes, which may not be known yet */
     record Clip(String key, String text, CompletableFuture<Double> seconds) {
@@ -57,7 +63,10 @@ public class Narrator {
     private final Map<String, String> lines = new LinkedHashMap<>();
     private final Map<String, String> sounds = new HashMap<>();
     private final Map<String, String> checks = new HashMap<>();
-    private Kokoro speech;
+    private final Map<String, Made> made = new HashMap<>();
+    private final byte[] voice;
+    private final AtomicBoolean fetching = new AtomicBoolean();
+    private volatile Kokoro speech;
     private Kokoro.State state;
     private Map<Integer, Integer> tokens;
     private volatile String last = "";
@@ -72,14 +81,23 @@ public class Narrator {
             checks.put(w[0], w[1]);
             sounds.put(w[0], w[2]);
         }
+        for (String line : read("story/voice.txt")) {
+            String[] w = line.split("\\|");
+            made.put(w[0], new Made(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Double.parseDouble(w[3])));
+        }
+        voice = bytes("story/voice.bin");
     }
 
-    private static List<String> read(String name) {
+    private static byte[] bytes(String name) {
         try (var in = Narrator.class.getClassLoader().getResourceAsStream(name)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
+            return in.readAllBytes();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static List<String> read(String name) {
+        return new String(bytes(name), StandardCharsets.UTF_8).lines().filter(l -> !l.isEmpty() && !l.startsWith("#")).toList();
     }
 
     Map<String, String> lines() {
@@ -94,6 +112,15 @@ public class Narrator {
         return checks;
     }
 
+    /** Whether a line was made before. */
+    boolean made(String id) {
+        return made.containsKey(key(id, sounds.get(id)));
+    }
+
+    private static String key(String id, String sound) {
+        return id + "-" + Integer.toHexString(sound.hashCode());
+    }
+
     /** Such as "9 times as fast as she speaks". */
     String last() {
         return last;
@@ -104,9 +131,12 @@ public class Narrator {
     }
 
     void routes(@Observes Router router) {
-        router.getWithRegex("/voice/([a-z]+\\.[a-z.]+-[0-9a-f]+)\\.wav").handler(call -> {
+        router.getWithRegex("/voice/([a-z]+\\.[a-z.]+-[0-9a-f]+)").handler(call -> {
+            var piece = made.get(call.pathParam("param0"));
             var file = folder.resolve(call.pathParam("param0") + ".wav");
-            if (Files.exists(file)) {
+            if (piece != null) {
+                call.response().putHeader("Content-Type", "audio/mpeg").end(Buffer.buffer(Arrays.copyOfRange(voice, piece.from, piece.from + piece.length)));
+            } else if (Files.exists(file)) {
                 call.response().putHeader("Content-Type", "audio/wav").sendFile(file.toString());
             } else {
                 call.response().setStatusCode(404).end();
@@ -173,7 +203,13 @@ public class Narrator {
             return new Clip("", text, CompletableFuture.completedFuture(guess(text)));
         }
         String sound = counts ? sounds.get(id).replace("#", String.join(" ", words(shown).stream().map(w -> sounds.get("=" + w)).toList())) : sounds.get(id);
-        String key = id + "-" + Integer.toHexString(sound.hashCode());
+        String key = key(id, sound);
+        if (made.containsKey(key)) {
+            return new Clip(key, text, CompletableFuture.completedFuture(made.get(key).seconds));
+        }
+        if (speech == null && !Files.exists(folder.resolve(key + ".wav"))) { // it is still on its way, so one can read this line
+            return new Clip("", text, CompletableFuture.completedFuture(guess(text)));
+        }
         return new Clip(key, text, CompletableFuture.supplyAsync(() -> {
             try {
                 var file = folder.resolve(key + ".wav");
@@ -187,46 +223,57 @@ public class Narrator {
         }, thread));
     }
 
-    /** Everything of a story that can be said before something is measured. @param tour a story, or a moment as Story.moment numbers it @param news how far it is */
-    void prepare(int tour, Consumer<String> news) throws IOException {
-        try {
-            thread.submit(() -> {
-                load(news);
-                return null;
-            }).get();
-            var clips = lines.keySet().stream().filter(id -> id.startsWith(NAMES[tour]) && !lines.get(id).contains("{n}")).map(id -> clip(id, 0, true)).toList();
-            for (int i = 0; i < clips.size(); i++) {
-                if (!clips.get(i).seconds.isDone()) {
-                    news.accept("The narrator prepares her story, " + (i + 1) + " of " + clips.size() + ". Only the first time.");
-                }
-                clips.get(i).seconds.get();
-            }
-        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
-            throw new IOException("The narrator has no voice: " + (e.getCause() == null ? e : e.getCause()).getMessage(), e);
+    /** Fetches the network that says the numbers, while she already speaks. */
+    void warm() {
+        if (speech != null || !fetching.compareAndSet(false, true)) {
+            return;
         }
+        Thread.ofPlatform().daemon().name("voice").start(() -> {
+            try {
+                load(news -> last = news);
+                last = "";
+            } catch (IOException | InterruptedException | RuntimeException e) {
+                last = "";
+                LOG.warn("The narrator cannot say numbers, but one can read them: " + e.getMessage());
+            } finally {
+                fetching.set(false); // the next story tries it again
+            }
+        });
+    }
+
+    /** Makes all lines without a number, for scripts/voice.sh. @return their files */
+    Map<String, Path> all() throws Exception {
+        load(System.out::println);
+        var files = new java.util.TreeMap<String, Path>();
+        for (String id : lines.keySet()) {
+            if (!lines.get(id).contains("{n}")) {
+                var file = folder.resolve(key(id, sounds.get(id)) + ".wav");
+                if (!Files.exists(file)) {
+                    System.out.println(id);
+                    speak(sounds.get(id), file);
+                }
+                files.put(key(id, sounds.get(id)), file);
+            }
+        }
+        return files;
     }
 
     private void load(Consumer<String> news) throws IOException, InterruptedException {
-        if (speech != null) {
-            return;
-        }
         var model = get(FROM + "kokoro-82m-f16.gguf", folder.resolve("kokoro-82m-f16.gguf"), "597926de84f5550e1526ce0abde4e496209d464afc9274d8603d14f3c04d1f67", "the narrator's voice", news);
         var heart = get(FROM + "voices/kokoro-voice-af_heart.gguf", folder.resolve("kokoro-voice-af_heart.gguf"), "c2f44076dfb8f9c098a85d634f6d6b46b038f80e3afdf695ff3b90f6d9ef473f", "the narrator's voice", news);
-        speech = Kokoro.load(model, heart, Arena.ofAuto());
-        state = speech.newState();
+        var next = Kokoro.load(model, heart, Arena.ofAuto());
+        state = next.newState();
         tokens = new HashMap<>();
-        String[] all = speech.configuration().tokens();
+        String[] all = next.configuration().tokens();
         for (int i = 0; i < all.length; i++) {
             if (all[i] != null && !all[i].isEmpty()) {
                 tokens.put(all[i].codePointAt(0), i);
             }
         }
+        speech = next;
     }
 
     private void speak(String sound, Path to) throws IOException {
-        if (speech == null) {
-            throw new IOException("The voice is not here");
-        }
         long begin = System.nanoTime();
         int rate = speech.configuration().sampleRate();
         var parts = new ArrayList<float[]>();

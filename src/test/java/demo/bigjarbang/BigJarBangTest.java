@@ -267,6 +267,103 @@ class BigJarBangTest {
         assertFalse(grasp.step(List.of(), 640, 0.05).fist());
     }
 
+    /** A hand whose thumb and index finger touch, or not, while the other fingers are up. */
+    private static Hands.Hand pinching(double x, double y, boolean touch) {
+        var hand = hand(x, y, 1);
+        float[] at = hand.points().clone();
+        at[3 * 4] = (float) (x - 40);
+        at[3 * 4 + 1] = (float) (y - 70);
+        at[3 * 8] = (float) (x - 40 + (touch ? 5 : 40));
+        at[3 * 8 + 1] = (float) (y - (touch ? 72 : 140));
+        return new Hands.Hand(at, 1);
+    }
+
+    @Test
+    void twoFingersHoldSomethingUntilTheyOpen() {
+        var grasp = new Grasp();
+        assertFalse(grasp.step(List.of(pinching(300, 200, false)), 640, 0.05).pinch());
+        assertFalse(grasp.step(List.of(hand(300, 200, 0)), 640, 0.05).pinch(), "a fist holds nothing");
+        Grasp.Move move = null;
+        for (int i = 0; i < 20; i++) {
+            move = grasp.step(List.of(pinching(300 + 5 * i, 200, true)), 640, 0.05);
+            assertEquals(0, move.yaw(), "the sky stands still while something is held");
+            assertFalse(move.fist());
+        }
+        assertTrue(move.pinch());
+        assertEquals(300 + 95 - 37.5, move.at()[0], 12, "between the two fingers");
+        assertTrue(grasp.step(List.of(), 640, 0.05).pinch(), "one lost picture does not let go");
+        for (int i = 0; i < 6; i++) {
+            move = grasp.step(List.of(pinching(395, 200, false)), 640, 0.05);
+        }
+        assertFalse(move.pinch());
+    }
+
+    @Test
+    void theMethodHasThreeShapes() throws Exception {
+        try (var living = new Living(Yours.FIRST)) {
+            var story = new Story(living, new Sky(), new Narrator(), 0, false);
+            double now = 0;
+            long end = System.nanoTime() + 60_000_000_000L;
+            while (!story.free() && System.nanoTime() < end) {
+                story.step(0.1, now += 0.1);
+                Thread.sleep(2);
+            }
+            story.tell('d', false);
+            while (story.tour() > 0 && System.nanoTime() < end) {
+                story.step(0.1, now += 0.1);
+                Thread.sleep(2);
+            }
+            var shapes = story.dive().shapes(true);
+            assertEquals(3, shapes.depth(), 0.05, shapes.why());
+            assertTrue(shapes.gpu().contains("sqrt(") && shapes.gpu().contains("Far_near") && shapes.gpu().endsWith("}"), shapes.gpu());
+            var steps = shapes.steps();
+            assertEquals("fload_1", steps.getFirst().code());
+            assertEquals("take x", steps.getFirst().what());
+            assertEquals("freturn", steps.getLast().code());
+            assertEquals(List.of(2, 3), steps.stream().map(Dive.Step::line).distinct().toList(), "the if, and the last return");
+            assertTrue(steps.stream().anyMatch(s -> s.code().equals("invokestatic sqrt") && s.line() == 2));
+            var jump = steps.stream().filter(s -> s.code().startsWith("ifle")).findFirst().orElseThrow();
+            assertTrue(steps.stream().anyMatch(s -> s.line() == 3 && jump.code().equals("ifle " + s.at())), "it goes to where the last line begins");
+            story.shape(2);
+            for (int i = 0; i < 50; i++) {
+                story.step(0.1, now += 0.1);
+            }
+            assertEquals(2, story.dive().depth(), 0.05);
+            story.rise();
+            for (int i = 0; i < 60; i++) {
+                story.step(0.1, now += 0.1);
+            }
+            assertNull(story.dive());
+            assertTrue(story.free());
+        }
+    }
+
+    @Test
+    void twoJvmsStartAndOneHasACache() throws Exception {
+        var twins = Twins.start(new Narrator(), false, news -> { });
+        assertTrue(twins.usual.births().size() > 1000);
+        assertTrue(twins.usual.births().size() - twins.usual.ready() > 500, "a normal start reads many classes");
+        assertTrue(twins.cached.births().size() - twins.cached.ready() < 100, "and one with a cache only a few");
+        for (var run : List.of(twins.usual, twins.cached)) {
+            assertTrue(run.answered() > 10_000_000 && run.answered() < 10_000_000_000L, run.answered() + " ns");
+            assertTrue(run.births().stream().anyMatch(b -> b.name().equals("Dawn")));
+        }
+        double now = 0;
+        double before = 0;
+        var said = new java.util.LinkedHashSet<String>();
+        while (!twins.over() && now < 200) {
+            said.add(twins.caption());
+            twins.step(0.1, now += 0.1);
+            assertTrue(twins.at() >= before);
+            before = twins.at();
+        }
+        assertTrue(said.size() == 5 || said.size() == 4, String.join("\n", said));
+        assertEquals(Math.max(twins.usual.answered(), twins.cached.answered()), twins.at());
+        assertEquals(5, twins.result().rows().size());
+        twins.close();
+        assertNull(twins.result());
+    }
+
     @Test
     void theNetworksFindADrawnHand() throws Exception {
         var files = Hands.files(news -> { });
@@ -402,6 +499,7 @@ class BigJarBangTest {
             check.update(line.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             assertEquals("%08x".formatted(check.getValue()), narrator.checks().get(line.getKey()), "run scripts/speak.py: " + line.getKey());
             assertEquals(line.getValue().contains("{n}"), narrator.sounds().get(line.getKey()).contains("#"));
+            assertEquals(!line.getValue().contains("{n}"), narrator.made(line.getKey()), "run scripts/voice.sh: " + line.getKey());
         }
         assertEquals("seven hundred forty two", String.join(" ", Narrator.words("742")));
         assertEquals("zero point seven", String.join(" ", Narrator.words("0.7")));

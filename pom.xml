@@ -7,6 +7,7 @@
     <name>Big Jar Bang: the universe inside your JVM</name>
 
     <properties>
+        <voice>ready</voice>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <quarkus.version>4.0.1</quarkus.version>
@@ -100,6 +101,9 @@
                 <version>3.5.2</version>
                 <configuration>
                     <argLine>--add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED -Djava.awt.headless=true</argLine>
+                    <systemPropertyVariables>
+                        <voice>${voice}</voice>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

@@ -12,6 +12,7 @@
 //DEPS ai.beestream:jitnn-onnx:0.3.0
 //DEPS com.qxotic:jinfer-kokoro:0.4.1
 //DEPS com.qxotic:jam-native:0.4.1
+//SOURCES src/main/java/demo/bigjarbang/Dive.java
 //SOURCES src/main/java/demo/bigjarbang/Door.java
 //SOURCES src/main/java/demo/bigjarbang/Event.java
 //SOURCES src/main/java/demo/bigjarbang/Eye.java
@@ -29,6 +30,7 @@
 //SOURCES src/main/java/demo/bigjarbang/SkySocket.java
 //SOURCES src/main/java/demo/bigjarbang/Story.java
 //SOURCES src/main/java/demo/bigjarbang/Thrown.java
+//SOURCES src/main/java/demo/bigjarbang/Twins.java
 //SOURCES src/main/java/demo/bigjarbang/Universe.java
 //SOURCES src/main/java/demo/bigjarbang/Visit.java
 //SOURCES src/main/java/demo/bigjarbang/Yours.java
@@ -36,12 +38,15 @@
 //FILES META-INF/resources/index.html=src/main/resources/META-INF/resources/index.html
 //FILES META-INF/resources/style.css=src/main/resources/META-INF/resources/style.css
 //FILES living/Cores.java=src/main/resources/living/Cores.java
+//FILES living/Dawn.java=src/main/resources/living/Dawn.java
 //FILES living/Far.java=src/main/resources/living/Far.java
 //FILES living/Life.java=src/main/resources/living/Life.java
 //FILES living/Star.java=src/main/resources/living/Star.java
 //FILES living/Unfold.java=src/main/resources/living/Unfold.java
 //FILES story/lines.txt=src/main/resources/story/lines.txt
 //FILES story/speech.txt=src/main/resources/story/speech.txt
+//FILES story/voice.txt=src/main/resources/story/voice.txt
+//FILES story/voice.bin=src/main/resources/story/voice.bin
 //FILES application.properties=src/main/resources/application.properties
 //COMPILE_OPTIONS -parameters
 //RUNTIME_OPTIONS --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/jdk.internal.misc=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED

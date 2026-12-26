@@ -88,6 +88,8 @@ final class Sky {
         double shownX;
         double shownY;
         double depth;
+        double[] pull; // where somebody holds it, or null
+        double grip; // how far it is on its way there, 0 to 1
 
         Star(String name, int id, int level, Star near, double since, long at, List<String> lines) {
             this.name = name;
@@ -128,6 +130,9 @@ final class Sky {
             }
             if (method()) { // on a bow, so that one sees where it comes from
                 p[2] += 0.18 * Math.abs(leg.to[0] - leg.from[0]) * 4 * part * (1 - part);
+            }
+            for (int i = 0; pull != null && i < 3; i++) {
+                p[i] += (pull[i] - p[i]) * grip;
             }
             return p;
         }

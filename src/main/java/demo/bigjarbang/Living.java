@@ -26,9 +26,11 @@ final class Living implements AutoCloseable {
     private record Raw(long nano, String what, String[] more) {
     }
 
+    private static final String KERNELS = "kernels.txt"; // TornadoVM writes down there what it made
     private final Path folder;
     private final Process process; // or null for a visit
     private final Visit visit; // or null for a JVM of ours
+    private final String text; // of the method, or ""
     private static final int MOST = 2_000_000; // events of a visit
     private volatile boolean full;
     private volatile long cost; // nanoseconds that a program stood still because we came
@@ -45,7 +47,7 @@ final class Living implements AutoCloseable {
 
     /** Compiles the method and starts the JVM. */
     Living(String text) throws Yours.Broken, IOException {
-        this(folder -> {
+        this(text, folder -> {
             Yours.compile(text, folder);
             return List.of("--sun-misc-unsafe-memory-access=allow", "-cp", "." + java.io.File.pathSeparator + Yours.tornado(), "Life");
         });
@@ -53,7 +55,7 @@ final class Living implements AutoCloseable {
 
     /** Starts a JVM for a jar. @param run false to load its classes only, and run nothing of it */
     Living(Path jar, boolean run, String arguments) throws Yours.Broken, IOException {
-        this(folder -> {
+        this("", folder -> {
             Files.copy(jar, folder.resolve(Thrown.FILE));
             if (!run) {
                 Yours.compileUnfold(folder);
@@ -69,14 +71,16 @@ final class Living implements AutoCloseable {
         List<String> in(Path folder) throws Yours.Broken, IOException;
     }
 
-    private Living(Program program) throws Yours.Broken, IOException {
+    private Living(String text, Program program) throws Yours.Broken, IOException {
+        this.text = text;
         folder = Files.createTempDirectory("big-jar-bang");
         Process started = null;
         try {
             var what = program.in(folder);
             var log = folder.resolve("jvm.log");
             var out = folder.resolve("said.txt");
-            var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xlog:disable", "-Xlog:" + Reader.LOG + ":file=" + log.getFileName() + ":uptimenanos,tags:filecount=0", "-Dtornado.device.memory=1GB"));
+            var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xlog:disable", "-Xlog:" + Reader.LOG + ":file=" + log.getFileName() + ":uptimenanos,tags:filecount=0", "-Dtornado.device.memory=1GB",
+                    "-Dtornado.print.kernel=True", "-Dtornado.print.kernel.dir=" + folder.resolve(KERNELS)));
             if (System.getProperty("tornado.metal.priority") != null) {
                 command.add("-Dtornado.metal.priority=" + System.getProperty("tornado.metal.priority"));
             }
@@ -98,6 +102,7 @@ final class Living implements AutoCloseable {
 
     /** Looks into a program that already runs. */
     Living(long pid, String name) throws Yours.Broken, IOException {
+        text = "";
         folder = Files.createTempDirectory("big-jar-bang").toRealPath();
         process = null;
         Visit to = null;
@@ -333,6 +338,13 @@ final class Living implements AutoCloseable {
         } catch (IOException e) {
             // it ended
         }
+    }
+
+    /** The method in all of its shapes. @param failed why TornadoVM wrote nothing, or "" */
+    Dive dive(String failed) throws IOException {
+        var kernels = folder.resolve(KERNELS);
+        String gpu = failed.isEmpty() && Files.exists(kernels) ? Dive.kernel(Files.readString(kernels)) : "";
+        return new Dive(text.strip(), Dive.steps(Files.readAllBytes(folder.resolve("Yours.class")), Yours.before() + (int) text.lines().takeWhile(String::isBlank).count()), gpu, gpu.isEmpty() && failed.isEmpty() ? "TornadoVM did not write it down" : failed);
     }
 
     /** When the virtual threads began and ended: a million beginnings, then a million ends, in microseconds after the first one; 0 for not yet. */

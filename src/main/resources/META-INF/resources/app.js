@@ -48,12 +48,14 @@ function show(bytes) {
   pen.putImageData(new ImageData(new Uint8ClampedArray(bytes, 4 + n), sky.width, sky.height), 0, 0)
   label(scene.labels)
   running = scene.running
+  if (pair !== !!scene.twins) { pair = !!scene.twins; if (pair) { jar = null; listing = false; box = false }; document.body.classList.toggle('pair', pair); sides(); place() }
   guest(scene.visit)
   inside(editing ? null : scene.inside) // the start page is for a new method
+  shape(editing ? null : scene.shapes)
   busy(scene.load, scene.narrator)
   arrange()
   if (!running) return
-  $('clock').innerHTML = `${(scene.at / 1e6).toLocaleString('en', { minimumFractionDigits: scene.live ? 0 : 3, maximumFractionDigits: scene.live ? 0 : 3 })}<small>milliseconds since the JVM started</small>`
+  $('clock').innerHTML = `${(scene.at / 1e6).toLocaleString('en', { minimumFractionDigits: scene.live ? 0 : 3, maximumFractionDigits: scene.live ? 0 : 3 })}<small>milliseconds since ${pair ? 'both JVMs' : 'the JVM'} started</small>`
   put('pace', scene.pace)
   if (scene.classes !== classes) { classes = scene.classes; grew = performance.now() }
   put('newest', scene.newest && !(scene.visit && tour) && performance.now() - grew < 4000 && `${scene.classes.toLocaleString('en')} ${scene.classes === 1 ? 'class' : 'classes'}. Newest: ${scene.newest}`)
@@ -77,6 +79,7 @@ const INKS = { l: '#ff8a5e', a: '#ff6fb8', h: '#6fb4ff', c: '#c7a6ff', p: '#ffc4
 function inside(now) {
   const was = !!deep
   deep = now; cells = []
+  if (eyes && deep) over = deep.over
   if (was !== !!deep) { sides(); place(); document.body.classList.toggle('deep', !!deep) }
   if (!deep) { sky.style.cursor = ''; return }
   for (const b of $('touches').children) b.disabled = !deep.ready && b.id !== 'rise'
@@ -108,9 +111,61 @@ const touch = wish => send({ ...wish, voice: $('voice').ariaPressed === 'true' }
 for (const b of $('touches').querySelectorAll('[data-touch]')) b.onclick = () => touch({ touch: b.dataset.touch })
 $('rise').onclick = () => { hush(); send({ rise: true }) }
 
+// ---- the three shapes of the method: one falls from one into the next
+let dive = null, dived = ''
+const paints = (text, kinds) => {
+  const parts = []; let at = 0
+  for (const m of text.matchAll(kinds)) {
+    parts.push(text.slice(at, m.index)); at = m.index + m[0].length
+    const s = document.createElement('span'); s.className = m[1] ? 'c' : m[2] ? 'k' : m[3] ? 'n' : 'f'; s.textContent = m[0]; parts.push(s)
+  }
+  parts.push(text.slice(at)); return parts
+}
+function shape(now) {
+  const was = !!dive
+  dive = now
+  if (was !== !!dive) { $('shapes').hidden = !dive; document.body.classList.toggle('dive', !!dive); sides(); arrange() }
+  if (!dive) return
+  const key = dive.java + dive.gpu
+  if (key !== dived) {
+    dived = key; light(0)
+    $('asjava').querySelector('.lines').replaceChildren(...dive.java.split('\n').map((text, i) => {
+      const line = document.createElement('div'); line.dataset.line = i + 1; line.replaceChildren(...paints(text || ' ', KINDS))
+      line.onpointerenter = () => light(i + 1); line.onpointerleave = () => light(0)
+      return line
+    }))
+    $('asbytes').querySelector('tbody').replaceChildren(...dive.steps.map(s => {
+      const row = document.createElement('tr'); row.dataset.line = s.line
+      row.replaceChildren(...[s.at, s.code, s.what].map(text => { const td = document.createElement('td'); td.textContent = text; return td }))
+      row.onpointerenter = () => light(s.line); row.onpointerleave = () => light(0)
+      return row
+    }))
+    $('asgpu').querySelector('pre').replaceChildren(...paints(dive.gpu, /(\/\/[^\n]*)|\b(kernel|void|int|uint|float|bool|if|else|return|device|constant)\b|(\b\d+\.?\d*f?\b)|(\b[a-zA-Z_]\w*(?=\s*\())/g))
+    for (const id of ['asjava', 'asbytes', 'asgpu']) { // each one fits, however long the method is
+      const s = $(id), body = s.lastElementChild; body.style.fontSize = ''
+      const size = parseFloat(getComputedStyle(body).fontSize), room = innerHeight - 330
+      const by = Math.min(1, room / Math.max(1, body.scrollHeight), innerWidth * (id === 'asjava' ? .4 : .5) / Math.max(1, body.scrollWidth))
+      body.style.fontSize = `${Math.max(9, size * by)}px`
+    }
+  }
+  const d = dive.depth, ease = x => { const p = Math.max(0, Math.min(1, x)); return p * p * (3 - 2 * p) }
+  /** One comes from far away, stays, and flies past. */
+  const fly = (id, level, stays) => {
+    const s = $(id).style, near = ease((d - level + 1) * 1.25 - .25), past = stays ? 0 : ease((d - level) * 1.6)
+    s.opacity = near * near * (1 - past); s.visibility = s.opacity > .01 ? '' : 'hidden'
+    s.setProperty('--size', (.12 + .88 * near) * (1 + 2.6 * past * past))
+  }
+  fly('asjava', 1, true); fly('asbytes', 2, false); fly('asgpu', 3, true)
+  $('asjava').style.setProperty('--aside', ease(d - 1))
+  for (const b of $('views').children) { b.disabled = !dive.ready && b.id !== 'up' || b.dataset.shape === '3' && !dive.gpu; if (b.dataset.shape) b.ariaPressed = Math.round(d) === +b.dataset.shape }
+}
+const light = line => { for (const e of $('shapes').querySelectorAll('[data-line]')) e.classList.toggle('lit', +e.dataset.line === line) }
+for (const b of $('views').querySelectorAll('[data-shape]')) b.onclick = () => send({ shape: +b.dataset.shape })
+$('up').onclick = () => { hush(); send({ rise: true }) }
+
 // ---- hands in front of the camera. The pictures go to Java on this computer, and nowhere else
 const camera = $('camera'), film = document.createElement('canvas'), lens = film.getContext('2d', { willReadFrequently: true })
-let eyes = null, alone = 0, lit = 0 // since when nobody shows a hand
+let eyes = null, held = 0, alone = 0, lit = 0 // since when nobody shows a hand
 async function watch() {
   if (eyes) { blind(); return }
   if (!navigator.mediaDevices?.getUserMedia) { say('This browser gives no camera to this page.'); return }
@@ -159,13 +214,15 @@ function follow(news) {
     alone = touched = now
     wanted.yaw += news.yaw; wanted.pitch = Math.max(-1.45, Math.min(1.45, wanted.pitch + news.pitch)); wanted.zoom = Math.max(0.12, Math.min(3, wanted.zoom * news.zoom))
   }
+  if (news.found) { found(news.found); held = Infinity } else if (!news.pinch && held === Infinity) held = now
+  if (held && now - held > 3000) { held = 0; found(null) }
   if (news.did) { lit = now; $('mirror').classList.toggle('fist', news.did === 'collected') }
   if (now - lit > 1500) $('mirror').classList.remove('fist')
-  put('seen', now - lit < 1500 && news.did !== undefined && lit ? $('mirror').classList.contains('fist') ? 'Fist: collect the garbage' : 'Not now' : news.hands === 0 ? now - alone > 3000 ? 'Hold a hand up, about an arm away' : 'No hand' : news.hands === 1 ? 'One hand: turn' : 'Two hands: come closer')
+  put('seen', now - lit < 1500 && news.did !== undefined && lit ? $('mirror').classList.contains('fist') ? 'Fist: collect the garbage' : 'Not now' : news.hands === 0 ? now - alone > 3000 ? 'Hold a hand up, about an arm away' : 'No hand' : news.pinch ? deep ? 'Pinch: turn a bit over' : 'Pinch: hold a star' : news.hands === 1 ? 'One hand: turn' : 'Two hands: come closer')
 }
 $('hands').onclick = watch
 
-let shown = null, classes = 0, grew = 0
+let pair = false, shown = null, classes = 0, grew = 0
 /** The numbers of a moment, when it is over. */
 function numbers(result) {
   const key = result && JSON.stringify(result)
@@ -211,7 +268,7 @@ function speak(key) {
   const begin = () => {
     hush()
     if ($('voice').ariaPressed !== 'true') return
-    narrator.src = `/voice/${key}.wav`
+    narrator.src = `/voice/${key}`
     narrator.play().catch(e => { if (e.name === 'NotAllowedError') say('Your browser blocked the voice. Allow sound for this page.') })
   }
   const left = narrator.paused || narrator.ended ? 0 : (narrator.duration || 8) - narrator.currentTime
@@ -228,7 +285,7 @@ function busy(load, faster) {
   }
   one('cpu', /cpu/i.test(load.cpuName) ? `${load.cpuName}, ${load.cores} cores` : `CPU: ${load.cpuName}, ${load.cores} cores`, load.cpu)
   one('gpu', /gpu/i.test(load.gpuName) ? load.gpuName : `GPU: ${load.gpuName}`, load.gpu)
-  put('speech', faster ? `the voice, ${faster.replace('× faster than she speaks', '× real time')}` : 'the narrator, on the CPU')
+  put('speech', /^Down/.test(faster) ? faster.replace(/.*?: (.*) MB.*/, 'fetches a voice, $1 MB') : faster ? `the voice, ${faster.replace('× faster than she speaks', '× real time')}` : 'the narrator, on the CPU')
 }
 const put = (id, words) => { const text = words || ''; if ($(id).textContent !== text) $(id).textContent = text }
 
@@ -289,9 +346,9 @@ function hear(news) {
 
 function say(text) { put('said', text) }
 function arrange() {
-  $('panel').hidden = !editing && !box; $('panel').classList.toggle('box', !editing)
-  document.body.classList.toggle('beside', !editing && box && !spot)
-  $('edit').ariaPressed = box; put('edit', deep ? 'Object' : visiting ? 'Program' : jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing || !!deep
+  $('panel').hidden = !editing && !box || !!dive; $('edit').hidden = !!dive; $('panel').classList.toggle('box', !editing)
+  document.body.classList.toggle('beside', !editing && box && !spot && !dive)
+  $('edit').ariaPressed = box; put('edit', pair ? 'Try it yourself' : deep ? 'Object' : visiting ? 'Program' : jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing || !!deep || !!dive || pair
   $('tech').hidden = !$('found').hidden
   if (editing) $('result').hidden = true; else if (shown) $('result').hidden = false
   $('caption').hidden = editing
@@ -326,11 +383,11 @@ async function thrown(file) {
 let visiting = '', listing = false, going = ''
 /** Which of the four sides the box shows: a method, a jar, the programs that run, or the one that we look into. */
 function sides() {
-  const side = deep && !visiting ? 'object' : listing ? 'programs' : visiting ? 'guest' : jar ? 'jar' : 'mine'
-  for (const id of ['mine', 'jar', 'programs', 'guest', 'object']) $(id).hidden = id !== side
-  $('intro').hidden = side !== 'mine'; $('moments').hidden = !!jar && !visiting || !!deep; $('touches').hidden = !deep; $('theirs').hidden = !jar || !!visiting
+  const side = pair ? 'pair' : deep && !visiting ? 'object' : listing ? 'programs' : visiting ? 'guest' : jar ? 'jar' : 'mine'
+  for (const id of ['mine', 'jar', 'programs', 'guest', 'object', 'pair']) $(id).hidden = id !== side
+  $('intro').hidden = side !== 'mine'; $('moments').hidden = !!jar && !visiting || !!deep || !!dive || pair; $('pairs').hidden = !pair; $('views').hidden = !dive; $('touches').hidden = !deep; $('theirs').hidden = !jar || !!visiting
   for (const b of $('moments').children) b.hidden = (b.dataset.moment === 'p') !== !!visiting
-  put('holds', { mine: 'Your method', jar: 'Your jar', programs: 'Programs', guest: 'The program', object: 'One object' }[side])
+  put('holds', { mine: 'Your method', jar: 'Your jar', programs: 'Programs', guest: 'The program', object: 'One object', pair: 'Two JVMs' }[side])
   $('panel').ariaLabel = $('holds').textContent
 }
 function guest(name) {
@@ -350,6 +407,8 @@ function list(programs) {
   place()
 }
 $('visit').onclick = $('refresh').onclick = () => { say('Looking for Java programs'); send({ programs: true }) }
+for (const b of document.querySelectorAll('[data-twins]')) b.onclick = () => { hush(); say('Two JVMs get ready'); send({ twins: true, voice: $('voice').ariaPressed === 'true' }) }
+$('single').onclick = () => { hush(); send({ leave: true }); pair = false; document.body.classList.remove('pair'); editing = box = true; found(null); say(''); sides(); place(); arrange() }
 $('home').onclick = () => { listing = false; say(''); sides(); place() }
 $('leave').onclick = () => { hush(); send({ leave: true }); visiting = ''; editing = box = true; found(null); say(''); sides(); place(); arrange() }
 
@@ -447,17 +506,12 @@ function found(star) {
 
 const KINDS = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|\b(float|int|boolean|return|if|else)\b|(\b\d+\.?\d*f?\b)|(\b[a-zA-Z_]\w*(?=\s*\())/g
 function paint() {
-  const parts = []; let at = 0
-  for (const m of code.value.matchAll(KINDS)) {
-    parts.push(code.value.slice(at, m.index)); at = m.index + m[0].length
-    const s = document.createElement('span'); s.className = m[1] ? 'c' : m[2] ? 'k' : m[3] ? 'n' : 'f'; s.textContent = m[0]; parts.push(s)
-  }
-  parts.push(code.value.slice(at) + '\n'); $('colors').replaceChildren(...parts)
+  $('colors').replaceChildren(...paints(code.value, KINDS), '\n')
 }
 code.addEventListener('input', paint)
 addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar && !deep) { e.preventDefault(); run(0) }
-  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (deep) $('rise').click(); else if (running) { box = false; arrange() } }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar && !deep && !pair) { e.preventDefault(); run(0) }
+  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (deep || dive) $('rise').click(); else if (running) { box = false; arrange() } }
 })
 
 const fingers = new Map()

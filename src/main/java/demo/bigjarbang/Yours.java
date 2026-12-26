@@ -94,6 +94,11 @@ final class Yours {
         return out.toString();
     }
 
+    /** Lines before the ones that somebody typed. */
+    static int before() {
+        return (int) BEFORE.lines().count();
+    }
+
     /** Writes the classes of the living program into a folder. */
     static void compile(String text, Path to) throws Broken, IOException {
         String checked = check(text);
@@ -115,9 +120,18 @@ final class Yours {
 
     /** Writes the program that only looks into a jar. */
     static void compileUnfold(Path to) throws Broken {
+        compileOwn("Unfold", to);
+    }
+
+    /** Writes the small web service that starts twice. */
+    static void compileDawn(Path to) throws Broken {
+        compileOwn("Dawn", to);
+    }
+
+    private static void compileOwn(String name, Path to) throws Broken {
         try {
-            if (!ToolProvider.getSystemJavaCompiler().getTask(null, null, null, List.of("-d", to.toString(), "-proc:none"), null, List.of(source("Unfold", read("Unfold")))).call()) {
-                throw new Broken("The program that opens jars does not compile");
+            if (!ToolProvider.getSystemJavaCompiler().getTask(null, null, null, List.of("-d", to.toString(), "-proc:none"), null, List.of(source(name, read(name)))).call()) {
+                throw new Broken(name + " does not compile");
             }
         } catch (IOException | NullPointerException e) {
             throw new Broken("This Java has no compiler. Start the demo with a JDK");

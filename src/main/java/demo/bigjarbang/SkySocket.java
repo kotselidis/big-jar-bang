@@ -10,7 +10,6 @@ import io.quarkus.websockets.next.WebSocketConnection;
 import io.vertx.core.buffer.Buffer;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
@@ -23,8 +22,8 @@ public class SkySocket {
     private static final int MOVED = 4000; // tells the older page not to come back by itself
     private static final Logger LOG = Logger.getLogger("BigJarBang");
 
-    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; a place that somebody clicked; programs, for a list of what runs here; the number of one of them, to visit it; or leave, to let go of it; touch, a letter for something to do with the object that one looks into, or a bit of it; or rise, back to the sky. */
-    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick, Boolean programs, Long visit, Boolean leave, String touch, Integer bit, Boolean rise) {
+    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; a place that somebody clicked; programs, for a list of what runs here; the number of one of them, to visit it; or leave, to let go of it; touch, a letter for something to do with the object that one looks into, or a bit of it; shape, 1 to 3, for the Java, the bytecode or the GPU program of the method; rise, back to the sky; or twins, for two JVMs that start side by side. */
+    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick, Boolean programs, Long visit, Boolean leave, String touch, Integer bit, Integer shape, Boolean rise, Boolean twins) {
     }
 
     /** @param ready false while the kernels are compiled @param text the method that was run last @param ran the new JVM started @param broken why it did not @param soon what takes a moment @param programs that one could visit, or null */
@@ -44,7 +43,6 @@ public class SkySocket {
 
     private static final UserData.TypedKey<ReentrantLock> TURN = new UserData.TypedKey<>("turn");
 
-    private final AtomicInteger turns = new AtomicInteger();
     private volatile WebSocketConnection page;
 
     @OnOpen
@@ -83,6 +81,10 @@ public class SkySocket {
             universe.touch(wish.touch.charAt(0), Boolean.TRUE.equals(wish.voice));
         } else if (wish.bit != null && wish.bit >= 0 && wish.bit <= 64) {
             universe.touch((char) (128 + wish.bit), Boolean.TRUE.equals(wish.voice));
+        } else if (wish.shape != null) {
+            universe.shape(wish.shape);
+        } else if (wish.twins != null) {
+            Thread.ofVirtual().start(() -> twins(Boolean.TRUE.equals(wish.voice), from));
         } else if (wish.rise != null) {
             universe.rise();
         } else if (wish.close != null) {
@@ -100,7 +102,6 @@ public class SkySocket {
         } else if (wish.visit != null) {
             Thread.ofVirtual().start(() -> visit(wish.visit, Boolean.TRUE.equals(wish.voice), from));
         } else if (wish.leave != null) {
-            turns.incrementAndGet();
             universe.leave();
         } else if (wish.run != null || wish.jar != null) {
             Thread.ofVirtual().start(() -> run(wish, from)); // the pictures go on meanwhile
@@ -108,20 +109,18 @@ public class SkySocket {
     }
 
     private void run(Wish wish, WebSocketConnection from) {
-        int turn = turns.incrementAndGet();
         try {
             int tour = wish.tour == null ? 0 : Math.clamp(wish.tour, 0, 3);
             boolean voice = Boolean.TRUE.equals(wish.voice) && tour > 0;
-            String silent = voice ? prepare(tour, turn, from) : null;
-            if (turns.get() != turn) {
-                return; // somebody did not want to wait
+            if (voice) {
+                narrator.warm();
             }
             if (wish.jar != null) {
                 universe.open(wish.jar.equals("run"), wish.arguments);
             } else {
-                universe.run(wish.run, tour, voice && silent == null);
+                universe.run(wish.run, tour, voice);
             }
-            send(from, new News(true, "", null, true, null, false, null, silent));
+            send(from, new News(true, "", null, true, null, false, null, null));
         } catch (Yours.Broken e) {
             send(from, news(null, false, e.getMessage()));
         } catch (Exception e) {
@@ -131,14 +130,13 @@ public class SkySocket {
     }
 
     private void visit(long pid, boolean voice, WebSocketConnection from) {
-        int turn = turns.incrementAndGet();
         try {
-            String silent = voice ? prepare(Story.VISIT, turn, from) : null;
-            if (turns.get() == turn) {
-                send(from, new News(true, "", null, false, null, false, null, "Going in"));
-                universe.visit(pid, voice && silent == null);
-                send(from, new News(true, "", null, true, null, false, null, silent));
+            if (voice) {
+                narrator.warm();
             }
+            send(from, new News(true, "", null, false, null, false, null, "Going in"));
+            universe.visit(pid, voice);
+            send(from, new News(true, "", null, true, null, false, null, null));
         } catch (Yours.Broken e) {
             send(from, news(null, false, e.getMessage()));
         } catch (Exception e) {
@@ -147,30 +145,27 @@ public class SkySocket {
         }
     }
 
-    private void tell(char moment, boolean voice, WebSocketConnection from) {
-        int tour = Story.moment(moment);
-        if (tour > 0) {
-            int turn = turns.incrementAndGet();
-            String silent = voice ? prepare(tour, turn, from) : null;
-            if (turns.get() == turn) {
-                universe.ask(moment, voice && silent == null);
-                send(from, new News(true, "", null, false, null, false, null, silent == null ? "" : silent));
+    private void twins(boolean voice, WebSocketConnection from) {
+        try {
+            if (voice) {
+                narrator.warm();
             }
+            universe.twins(voice, text -> send(from, new News(true, "", null, false, null, false, null, text)));
+            send(from, new News(true, "", null, true, null, false, null, null));
+        } catch (Yours.Broken e) {
+            send(from, news(null, false, e.getMessage()));
+        } catch (Exception e) {
+            LOG.error("The two JVMs did not start", e);
+            send(from, news(null, false, "The two JVMs did not start: " + e.getMessage()));
         }
     }
 
-    /** Before something is measured, because the CPU must be quiet then. @return why there is no voice, or null */
-    private String prepare(int tour, int turn, WebSocketConnection from) {
-        try {
-            narrator.prepare(tour, text -> {
-                if (turns.get() == turn) {
-                    send(from, new News(true, "", null, false, null, false, null, text));
-                }
-            });
-            return null;
-        } catch (java.io.IOException e) {
-            LOG.warn(e.getMessage());
-            return e.getMessage() + ". You can read what she says.";
+    private void tell(char moment, boolean voice, WebSocketConnection from) {
+        if (Story.moment(moment) > 0) {
+            if (voice) {
+                narrator.warm();
+            }
+            universe.ask(moment, voice);
         }
     }
 

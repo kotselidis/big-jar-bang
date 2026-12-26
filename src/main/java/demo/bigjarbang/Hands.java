@@ -77,7 +77,8 @@ final class Hands implements AutoCloseable {
     static void fill(List<Hand> hands, FloatArray sprites, FloatArray strokes, int[] n, double width, double height, double[] middle, double[] right, double[] up, double far, double light) {
         for (var hand : hands) {
             boolean fist = Grasp.stretched(hand) == 0;
-            float[] color = fist ? new float[] {2.2f, 0.4f, 1.2f} : new float[] {0.55f, 1.3f, 2.1f};
+            boolean pinch = Grasp.pinches(hand, true);
+            float[] color = pinch ? new float[] {2.3f, 1.35f, 0.3f} : fist ? new float[] {2.2f, 0.4f, 1.2f} : new float[] {0.55f, 1.3f, 2.1f};
             double[][] at = new double[21][];
             for (int p = 0; p < 21 && n[0] < Sky.MOST; p++) {
                 double x = (hand.x(p) / width - 0.5) / 0.9 * far; // the picture is as wide as the distance, by 0.9

@@ -87,6 +87,7 @@ final class Story {
     private final boolean jarRuns;
     private boolean jarOver;
     private Fall fall; // into an object, or null
+    private Dive dive; // into the method, or null
     private final java.util.Set<String> spokenOf = new java.util.HashSet<>(); // what happened to the object before
 
     /** The story of a jar. @param runs false if its classes are only loaded */
@@ -118,10 +119,10 @@ final class Story {
         sky.clear();
     }
 
-    private static final String MOMENTS = "sgtmcpo";
+    private static final String MOMENTS = "sgtmcpod";
     /** The number of one more story: a visit to somebody's program. */
-    static final int VISIT = 11;
-    static final int HANDS = 12; // no story, but she says something about them
+    static final int VISIT = 20;
+    static final int TWINS = 21;
 
     /** A visit to a program that already runs. */
     Story(Living living, Sky sky, Narrator narrator, boolean voice) {
@@ -149,8 +150,12 @@ final class Story {
         this.voice = voice;
         tour = moment(wish);
         result = null;
-        if (wish == 'o') {
-            fallIn();
+        if (wish == 'o' || wish == 'd') {
+            if (wish == 'o') {
+                fallIn();
+            } else {
+                diveIn();
+            }
             return;
         }
         plan(switch (wish) {
@@ -193,6 +198,38 @@ final class Story {
         agenda.add(() -> fall == null ? null : clip("deep.fields", 0));
     }
 
+    /** One line for each shape of the method. */
+    private void diveIn() {
+        agenda.add(() -> clip("code.work", 0));
+        agenda.add(() -> {
+            ask('w');
+            return null;
+        });
+        String[] lines = {"code.java", "code.bytes", "code.gpu"};
+        for (int i = 0; i < lines.length; i++) {
+            int level = i + 1;
+            agenda.add(() -> {
+                if (dive == null || level == Dive.GPU && !dive.hasGpu()) {
+                    return null;
+                }
+                dive.to(level);
+                return clip(lines[level - 1], 0);
+            });
+        }
+        agenda.add(() -> dive == null ? null : clip(dive.hasGpu() ? "code.end" : "code.none", 0));
+    }
+
+    /** Shows one shape of the method. */
+    void shape(int level) {
+        if (dive != null && tour == 0) {
+            dive.to(Math.clamp(level, 1, dive.hasGpu() ? Dive.GPU : 2));
+        }
+    }
+
+    Dive dive() {
+        return dive;
+    }
+
     /** Asks the watched program to do something with the object. @param what a letter that Star.java knows, or 128 and more for a bit */
     void touch(char what, boolean voice) {
         if (fall != null && fall.arrived() && tour == 0) {
@@ -206,6 +243,9 @@ final class Story {
         if (fall != null) {
             endTour();
             fall.to(0);
+        } else if (dive != null) {
+            endTour();
+            dive.to(0);
         }
     }
 
@@ -262,6 +302,7 @@ final class Story {
     void again() {
         endTour();
         fall = null;
+        dive = null;
         jarOver = false;
         sky.clear();
         next = 0;
@@ -280,6 +321,9 @@ final class Story {
         endTour();
         if (fall != null) {
             fall.to(Fall.BITS);
+        }
+        if (dive != null) {
+            dive.to(dive.hasGpu() ? Dive.GPU : 2);
         }
         scene = null;
         scenes.clear();
@@ -335,7 +379,7 @@ final class Story {
 
     /** Whether somebody may ask for a moment. */
     boolean free() {
-        return begun && live && wish == 0 && living.alive() && jar == null && fall == null;
+        return begun && live && wish == 0 && living.alive() && jar == null && fall == null && dive == null;
     }
 
     void ask(char wish) {
@@ -679,6 +723,19 @@ final class Story {
                     coming = new Result("No way in", List.of(), "The other JVM did not let us read its memory. " + living.lastWords());
                 }
             }
+            case 'w' -> {
+                var failed = living.said("wrote-nothing", asked);
+                boolean over = failed != null || living.said("wrote", asked) != null || living.now() > asked + 20_000_000_000L || !living.alive();
+                if (over) {
+                    prepared = true;
+                    coming = new Result("", List.of(), "");
+                    try {
+                        dive = living.dive(failed == null ? "" : String.join(" ", failed.more()));
+                    } catch (java.io.IOException | RuntimeException e) {
+                        coming = new Result("No way in", List.of(), "The class file could not be read: " + e.getMessage());
+                    }
+                }
+            }
             default -> prepared = true;
         }
     }
@@ -812,6 +869,12 @@ final class Story {
                 fall = null;
             }
         }
+        if (dive != null) {
+            dive.step(seconds);
+            if (dive.over()) {
+                dive = null;
+            }
+        }
         while (next < living.size() && living.get(next).at() <= at) {
             sky.take(living.get(next++), now);
         }
@@ -869,7 +932,7 @@ final class Story {
                 kernel |= at > run.at() + run.number(0) - run.number(5) - run.number(4) && at < run.at() + run.number(0) - run.number(5);
             }
         }
-        return new Sky.Extra(seed(), copies, kernel, orbit, paused, cold, crew(), at, fall == null ? 0 : fall.veil(), fall == null ? 0 : fall.close());
+        return new Sky.Extra(seed(), copies, kernel, orbit, paused, cold, crew(), at, dive != null ? dive.veil() : fall == null ? 0 : fall.veil(), fall == null ? 0 : fall.close());
     }
 
     /** Sixteen megabytes, one after the other. */
@@ -968,6 +1031,7 @@ final class Story {
                 case 'g' -> "The program makes garbage. In a moment you see it slowly.";
                 case 't' -> "The program starts a million threads.";
                 case 'o' -> "";
+                case 'w' -> "TornadoVM writes your method as a program for the GPU.";
                 case '1', 'm' -> "The other JVM measures. This picture stands still meanwhile, to leave it the CPU.";
                 default -> "The other JVM measures. This picture stands still meanwhile, to leave it the GPU.";
             };

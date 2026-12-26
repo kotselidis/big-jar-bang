@@ -15,7 +15,13 @@ Everything that lights up is something that a real JVM just did, and the page al
 
 ![Results come back from the GPU](media/gpu.jpg)
 
+![Two JVMs start the same program: a normal start on the left, one with a cache on the right](media/two-jvms.jpg)
+
+![One method as Java, and as the program that TornadoVM wrote for the GPU](media/shapes.jpg)
+
 ![Two hands made of stars hold the sky](media/hands.jpg)
+
+![Two fingers turn over one bit of an object](media/pinch.jpg)
 
 ![The bits of one object: its header with the hash code, its class, and its fields](media/object.jpg)
 
@@ -31,7 +37,7 @@ jbang bigjarbang@kotselidis/big-jar-bang
 
 When it is ready, the terminal says so: open http://localhost:8150. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
-The narrator's voice is a download of 164 MB, when she speaks for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare what she says, but only once. The networks that find your hands are 8 MB, when you use your hands for the first time.
+The narrator speaks at once, because most of her lines are part of the demo. Only a line with a number that was just measured is made on your computer. The network for that is a download of 164 MB, which goes on in the background when you first listen to her, and until it is there you can read those lines. It is kept in `~/.cache/big-jar-bang`. The networks that find your hands are 8 MB, when you use your hands for the first time.
 
 In a clone of this repository, `./run.sh` builds with Maven instead, and runs the tests. `PORT` changes the port, and `GPU_MEMORY` how much GPU memory the picture may use at most (2GB).
 
@@ -45,11 +51,13 @@ The buttons at the bottom make something happen in the JVM that is running, and 
 - **Send a surprising number**: C2 made a bet about your method, and loses it. This is called deoptimization.
 - **Make garbage**: several gigabytes of it, and see what the collector keeps and how long everybody has to wait.
 - **Use all cores**, **start a million threads**, or **send it to the GPU**, and compare the times.
+- **Fall into your method**: from the sky into your own star, and through its three shapes: the Java that you wrote, the bytecode that runs, and the program that TornadoVM wrote for your GPU. Point at a line of Java, and its bytecode lights up.
 - **Fall into an object**: from the whole sky down to one small object in the heap, and to the bits that it is made of. Then change it. Click a bit, lock it, ask for its hash code, or let the collector move it, and watch which bits turn over, also in the header that Java never shows you.
 
 And there is more:
 
-- **Use hands**: hold the sky in your hands, in front of your camera. Move one hand to turn it, and two apart to come closer. Make a fist, and the garbage collector really comes. Two neural networks find your fingers, in Java on the GPU with jitNN. The pictures of the camera go to the demo on your own computer and nowhere else, and none is kept.
+- **Start two JVMs side by side**: the same small web service, once with a normal start, and once with the ahead-of-time cache that came to Java with JDK 24 and 25, out of [Project Leyden](https://openjdk.org/projects/leyden/). See how many classes the normal start has to find, read and check, and which one answers first. The page tells you the two commands to try it with your own program.
+- **Use hands**: hold the sky in your hands, in front of your camera. Move one hand to turn it, and two apart to come closer. Pinch a star between thumb and index finger, with the other fingers up, and pull it out of the sky. Inside an object, a pinch turns a bit over. Make a fist, and the garbage collector really comes. Two neural networks find your fingers, in Java on the GPU with jitNN. The pictures of the camera go to the demo on your own computer and nowhere else, and none is kept.
 - **Look into a program that already runs**: pick any Java program on your computer, and its universe appears, with the classes and the machine code that it has right now. Use the program, and watch what lights up. *Catch the next pause* waits for its garbage collector, and shows the pause slowly.
 - **Throw a jar** anywhere on the page. *Look inside* loads its classes and runs none of its code. *Run it* starts its main class, and you see which classes it really needs.
 - **Look around**: drag to turn, scroll to come closer, and click a star or a part of the JVM to read what the JVM itself wrote about it. You can move the box with your method, or close it.
@@ -75,7 +83,8 @@ The page can only be opened on your own computer, and your code and jars stay th
 | Cloud below | The heap, with a place for every part of it: green for new objects, pink for survivors, purple for old ones |
 | Everything turns to ice | A pause: all Java threads stand still |
 | Block of lights | 4,096 bytes of the heap, brighter for more bits that are 1. The colored ones are the object that you fall into |
-| Blue or pink hand | Your own hand, 21 points of it. It is pink when it is a fist |
+| Blue, golden or pink hand | Your own hand, 21 points of it. It is golden when it holds something, and pink when it is a fist |
+| Two galaxies | Two JVMs that start. A white star is a class that was ready in a file, and an orange one had to be found, read and checked |
 | Comet | One virtual thread, from its beginning to its end |
 | Spark around your method | A part of the work that a thread has finished: 11 million calls |
 
@@ -83,12 +92,13 @@ The page can only be opened on your own computer, and your code and jars stay th
 
 | | |
 |---|---|
-| **Real** | A second JVM runs your method or your jar, and writes down what it does. Which class, method or part of the heap lights up, in which order, and when, comes from its log. Threads and parts of the work write down their own beginning and end. The bytes and bits of an object are read from the memory of that JVM, and read again after every change. |
+| **Real** | A second JVM runs your method or your jar, and writes down what it does. Which class, method or part of the heap lights up, in which order, and when, comes from its log. Threads and parts of the work write down their own beginning and end. The bytes and bits of an object are read from the memory of that JVM, and read again after every change. The bytecode is read from the class file that runs, and the GPU program is what TornadoVM wrote for this method on your computer, without its list of parameters. |
+| **Seen again** | The two JVMs that start side by side ran before you see them, five times each and in turns, so that they do not disturb each other. You see the middle one of each. |
 | **Slower, or faster** | You could not see most of this at its true speed. The clock shows the time in the life of that JVM, and below it is how much slower or faster you see it. |
 | **Drawn by us** | Where things are, their colors, and the way that they fly from one place to the next. |
 | **Left out** | There is room for 8,192 stars. A bigger jar loads all its classes, but not each one gets a star, and the page tells you so. |
 
-The JVM gets no options for its heap or its compilers, only for its log, for reading its own memory without a warning, and the size of TornadoVM's memory on the GPU. Writing the log makes it a little slower than usual.
+The JVM gets no options for its heap or its compilers, only for its log, for reading its own memory without a warning, and for TornadoVM: the size of its memory on the GPU, and to write down its programs. Writing the log makes it a little slower than usual.
 
 ## The times
 
@@ -107,7 +117,14 @@ And in the GPU's comparison, which is a separate measurement with its own loop:
 | GPU, first time, with compiling | 221 ms |
 | GPU, after that, with copying the numbers there and back | 5.4 ms |
 
-These are from one run each, while other programs were busy too. In other runs, all cores were between 6.4 and 9.6 times as fast as one, and the GPU between 10.7 and 18.1 times as fast as all cores. The picture stands still while the other JVM measures, so that it does not get in the way. The CPU runs plain Java, without the Vector API, which could make it faster. Another method will give other numbers: the GPU likes much arithmetic for each number.
+And for the two JVMs that start side by side, until the first answer of the small web service:
+
+| | Time |
+|---|---|
+| Normal start | 188 ms |
+| With the cache | 105 ms |
+
+These are from one run each, while other programs were busy too. In other runs, the cache made the start between 1.6 and 1.8 times as fast, all cores were between 6.4 and 9.6 times as fast as one, and the GPU between 10.7 and 18.1 times as fast as all cores. The picture stands still while the other JVM measures, so that it does not get in the way. The CPU runs plain Java, without the Vector API, which could make it faster. Another method will give other numbers: the GPU likes much arithmetic for each number.
 
 ## How it works
 
@@ -116,10 +133,12 @@ These are from one run each, while other programs were busy too. In other runs, 
 - [Sky.java](src/main/java/demo/bigjarbang/Sky.java): the map of the JVM, and what moves on it.
 - [Eye.java](src/main/java/demo/bigjarbang/Eye.java): the GPU kernels that draw it, with TornadoVM's `KernelContext`.
 - [Yours.java](src/main/java/demo/bigjarbang/Yours.java): checks and compiles your method.
-- [Life.java](src/main/resources/living/Life.java), [Cores.java](src/main/resources/living/Cores.java), [Far.java](src/main/resources/living/Far.java), [Star.java](src/main/resources/living/Star.java) and [Unfold.java](src/main/resources/living/Unfold.java): what runs in the second JVM. Far has the kernel that calls your method on the GPU, and Star reads the bits of an object with `sun.misc.Unsafe`.
-- [Narrator.java](src/main/java/demo/bigjarbang/Narrator.java): the voice, made on the CPU by [jinfer](https://github.com/qxoticai/qxotic). Her lines are in [lines.txt](src/main/resources/story/lines.txt), and how they sound in `speech.txt`. After a change, run `scripts/speak.py`.
+- [Life.java](src/main/resources/living/Life.java), [Cores.java](src/main/resources/living/Cores.java), [Far.java](src/main/resources/living/Far.java), [Star.java](src/main/resources/living/Star.java), [Dawn.java](src/main/resources/living/Dawn.java) and [Unfold.java](src/main/resources/living/Unfold.java): what runs in the other JVMs. Dawn is the small web service, Far has the kernel that calls your method on the GPU, and Star reads the bits of an object with `sun.misc.Unsafe`.
+- [Narrator.java](src/main/java/demo/bigjarbang/Narrator.java): the voice, made on the CPU by [jinfer](https://github.com/qxoticai/qxotic). Her lines are in [lines.txt](src/main/resources/story/lines.txt), and how they sound in `speech.txt`. After a change, run `scripts/speak.py` and `scripts/voice.sh`.
 - [Visit.java](src/main/java/demo/bigjarbang/Visit.java): how it looks into a program that already runs.
 - [Fall.java](src/main/java/demo/bigjarbang/Fall.java): the way into an object, and what each of its bits is for.
+- [Dive.java](src/main/java/demo/bigjarbang/Dive.java): the way into the method. It reads the bytecode with Java's own Class-File API.
+- [Twins.java](src/main/java/demo/bigjarbang/Twins.java): the two JVMs that start side by side.
 - [Hands.java](src/main/java/demo/bigjarbang/Hands.java) finds hands in a picture, and [Grasp.java](src/main/java/demo/bigjarbang/Grasp.java) says what they want.
 - [Music.java](src/main/java/demo/bigjarbang/Music.java): the music.
 

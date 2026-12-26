@@ -67,5 +67,17 @@ deep.again|It is the same hash code as before. It only has to be read from the h
 deep.moved|The garbage collector carried it to another place in the heap. And now the header says that it is older.
 deep.old|It moved once more, and now it lives among the old objects.
 deep.stayed|This time, it stayed where it is. The collector leaves old objects alone for longer.
-hands.hello|I see your hands. Move one to turn the sky, and use two to come closer. And if you make a fist, the garbage collector comes.
+hands.hello|I see your hands. Move one to turn the sky, and use two to come closer. Pinch a star between two fingers, and pull it out of the sky. And if you make a fist, the garbage collector comes.
 hands.fist|That was your fist. The garbage collector came, and the whole program stood still for a moment.
+code.work|Now we fall into your own method. It has more than one shape, and most people only ever see the first.
+code.java|This is what you wrote. People can read it, but no machine can run it like this.
+code.bytes|And this is what the compiler made of it: bytecode. Very small steps, one after the other, for a machine that exists only in software. The virtual machine.
+code.gpu|And this is the same method once more. TornadoVM read the bytecode, and wrote this program for your graphics processor, a moment ago.
+code.end|One method, and you wrote it only once. Now look around. Point at a line of Java, to see its bytecode.
+code.none|TornadoVM could not write a program for a graphics processor here. But you can look around. Point at a line of Java, to see its bytecode.
+bangs.start|Two virtual machines, side by side. They run the same small web service, and they start at the same moment.
+bangs.left|On the left is a normal start. The classes come one after the other. Each orange star had to be found, read and checked first.
+bangs.right|On the right, Java remembers an earlier run. It has a cache, and nearly all classes are there at once.
+bangs.first|There. The right one has already answered its first question. The left one is still loading classes.
+bangs.end|And now the left one has answered too. With the cache, the same program was {n} times as fast. Nothing in its code was changed.
+bangs.same|And now both have answered. This time, the cache did not help. That can happen when the computer is busy.

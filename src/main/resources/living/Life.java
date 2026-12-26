@@ -51,6 +51,7 @@ public final class Life {
                 case 'm' -> Cores.run(ears, work, true);
                 case 'c' -> Far.run(ears);
                 case 'f' -> squeeze();
+                case 'w' -> Far.write();
                 case 'o', 'q' -> {
                     Deep.open(wish == 'o' ? 3 : 0);
                     deep = true;

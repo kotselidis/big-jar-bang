@@ -43,8 +43,8 @@ public class Universe {
     public record Label(double x, double y, String text, String about, String kind) {
     }
 
-    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" @param inside the object that somebody looks into, or null */
-    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit, Fall.Inside inside) {
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" @param inside the object that somebody looks into, or null @param shapes the method that somebody looks into, or null @param twins whether two JVMs start side by side */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit, Fall.Inside inside, Dive.Shapes shapes, boolean twins) {
     }
 
     /** @param lines what the JVM wrote about it, word for word */
@@ -78,6 +78,8 @@ public class Universe {
     private java.nio.file.Path jarFile;
     private Thrown jar;
     private Living living;
+    private Twins twins; // two JVMs that start side by side, or null
+    private final java.util.concurrent.atomic.AtomicBoolean racing = new java.util.concurrent.atomic.AtomicBoolean();
     private Story story;
     private double time;
     private Story.View camera = new Story.View(-0.3, 0, 0.1, 25.5);
@@ -94,6 +96,9 @@ public class Universe {
     private double handsLight;
     private boolean handsVoice;
     private boolean greeted;
+    private boolean pinching;
+    private double[] finger; // where one points, or holds something, as parts of the picture; or null
+    private Sky.Star pulled; // out of the sky, or null
     private long last;
     private Sky.Star picked;
     private volatile String text = Yours.FIRST;
@@ -162,7 +167,9 @@ public class Universe {
             }
             living = null;
             story = null;
+            twins = null;
             picked = null;
+            pulled = null;
             sky.clear();
         }).get();
     }
@@ -173,8 +180,10 @@ public class Universe {
                 living.close();
             }
             living = next;
+            twins = null;
             story = tells.get();
             picked = null;
+            pulled = null;
         }).get();
     }
 
@@ -213,17 +222,39 @@ public class Universe {
         begin(next, () -> new Story(next, sky, narrator, what, run));
     }
 
+    /** Two JVMs start side by side. @param news what takes a moment */
+    void twins(boolean voice, java.util.function.Consumer<String> news) throws Exception {
+        if (!racing.compareAndSet(false, true)) {
+            return; // they are on their way
+        }
+        try {
+            gpu.submit(() -> twins = null).get();
+            leave();
+            var next = Twins.start(narrator, voice, news);
+            gpu.submit(() -> twins = next).get();
+        } finally {
+            racing.set(false);
+        }
+    }
+
     void again() {
         gpu.submit(() -> {
+            if (twins != null) {
+                twins.again();
+            }
             if (story != null) {
                 story.again();
                 picked = null;
+                pulled = null;
             }
         });
     }
 
     void skip() {
         gpu.submit(() -> {
+            if (twins != null) {
+                twins.skip();
+            }
             if (story != null) {
                 story.skip();
             }
@@ -248,30 +279,24 @@ public class Universe {
         });
     }
 
-    /** What the hands in one picture want. @param hands how many there are @param did what the fist did: "collected", "nothing", or "" */
-    public record Held(int hands, double yaw, double pitch, double zoom, String did) {
+    /** What the hands in one picture want. @param hands how many there are @param did what the fist did: "collected", "nothing", or "" @param pinch whether two fingers hold something @param found what they hold since this picture, or null */
+    public record Held(int hands, double yaw, double pitch, double zoom, String did, boolean pinch, Found found) {
     }
 
     /** Gets ready for pictures of a camera. @param news what takes a moment */
     void hands(boolean voice, java.util.function.Consumer<String> news) throws Exception {
         var files = Hands.files(news);
         if (voice) {
-            try {
-                narrator.prepare(Story.HANDS, news);
-            } catch (IOException e) {
-                LOG.warn(e.getMessage()); // one can read it
-                voice = false;
-            }
+            narrator.warm();
         }
         news.accept("TornadoVM compiles the networks for your GPU. The sky stands still for a few seconds.");
-        boolean speaks = voice;
         gpu.submit(() -> {
             if (hands == null) {
                 var next = new Hands(files[0], files[1]);
                 next.warm();
                 hands = next;
             }
-            handsVoice = speaks;
+            handsVoice = voice;
             greeted = false;
             grasp = new Grasp();
             return null;
@@ -283,7 +308,7 @@ public class Universe {
         return gpu.submit(() -> {
             long now = System.nanoTime();
             if (hands == null || rested) { // the watched JVM measures the GPU, which it must have for itself
-                return new Held(0, 0, 0, 1, "");
+                return new Held(0, 0, 0, 1, "", false, null);
             }
             shown = hands.find(rgb, width, height);
             frame = new double[] {width, height};
@@ -293,12 +318,95 @@ public class Universe {
                 greeted = true;
                 story.remark("hands.hello", handsVoice);
             }
-            return new Held(shown.size(), move.yaw(), move.pitch(), move.zoom(), !move.fist() ? "" : story != null && story.squeeze(handsVoice) ? "collected" : "nothing");
+            var found = hold(move);
+            return new Held(shown.size(), move.yaw(), move.pitch(), move.zoom(), !move.fist() ? "" : story != null && story.squeeze(handsVoice) ? "collected" : "nothing", move.pinch(), found);
         }).get();
     }
 
+    /** Takes the star between two fingers out of the sky, or turns a bit over. @return what it is, or null */
+    private Found hold(Grasp.Move move) {
+        finger = move.at() == null ? null : new double[] {move.at()[0] / frame[0], 0.5 + (move.at()[1] - frame[1] / 2) / frame[0] * WIDTH / HEIGHT};
+        boolean begins = move.pinch() && !pinching;
+        pinching = move.pinch();
+        var fall = story == null ? null : story.fall();
+        int bit = fall == null ? -1 : fall.point(finger);
+        if (!begins || finger == null) {
+            return null;
+        }
+        if (fall != null) {
+            if (bit >= 0) {
+                story.touch((char) (128 + bit), handsVoice);
+            }
+            return null;
+        }
+        var found = find(finger, 70);
+        if (picked != null && picked != pulled) {
+            if (pulled != null) {
+                pulled.pull = null;
+                pulled.grip = 0;
+            }
+            pulled = picked;
+        }
+        return found;
+    }
+
+    /** Lets the star follow the fingers, much closer to the eye than the others, and go home after that. */
+    private void pull(double[] middle, double[] right, double[] up, double[] out, double far, double seconds, int[] n) {
+        if (pulled == null) {
+            return;
+        }
+        boolean held = pinching && finger != null && picked == pulled && seen();
+        pulled.grip += ((held ? 1 : 0) - pulled.grip) * (1 - Math.exp(-(held ? 5 : 3) * seconds));
+        if (held) {
+            double near = 0.3 * far;
+            double x = ((finger[0] - 0.5) * WIDTH + WIDTH / 2.0 - view.get(13)) / view.get(12) * near;
+            double y = (0.5 - finger[1]) * HEIGHT / view.get(12) * near;
+            pulled.pull = new double[3];
+            for (int i = 0; i < 3; i++) {
+                pulled.pull[i] = middle[i] + (far - near) * out[i] + x * right[i] + y * up[i];
+            }
+        } else if (pulled.grip < 0.01) {
+            pulled.pull = null;
+            pulled.grip = 0;
+            pulled = null;
+            return;
+        }
+        if (pulled.pull != null && n[1] < Sky.MOST && n[0] < Sky.MOST) { // a thread to where it belongs
+            double[] home = pulled.target();
+            double[] at = pulled.place(time);
+            int glow = Sky.SPRITE * n[0]++;
+            float[] light = {(float) at[0], (float) at[1], (float) at[2], (float) (0.0045 * far * (0.35 + 0.65 * (1 - pulled.grip))), 2.6f, 1.5f, 0.4f, 0.6f};
+            for (int i = 0; i < light.length; i++) {
+                sprites.set(glow + i, light[i] * (i > 3 && i < 7 ? (float) pulled.grip : 1));
+            }
+            int s = Sky.STROKE * n[1]++;
+            for (int i = 0; i < 3; i++) {
+                strokes.set(s + i, (float) home[i]);
+                strokes.set(s + 3 + i, (float) at[i]);
+                strokes.set(s + 6 + i, new float[] {1.1f, 0.65f, 0.15f}[i]);
+            }
+        }
+    }
+
+    private boolean seen() {
+        return !shown.isEmpty() && System.nanoTime() - watched < 400_000_000L;
+    }
+
     void noHands() {
-        gpu.submit(() -> shown = List.of());
+        gpu.submit(() -> {
+            shown = List.of();
+            pinching = false;
+            finger = null;
+        });
+    }
+
+    /** @param level 1 for the Java, 2 for the bytecode, 3 for the GPU */
+    void shape(int level) {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.shape(level);
+            }
+        });
     }
 
     void rise() {
@@ -311,6 +419,9 @@ public class Universe {
 
     void close() {
         gpu.submit(() -> {
+            if (twins != null) {
+                twins.close();
+            }
             if (story != null) {
                 story.close();
             }
@@ -319,39 +430,47 @@ public class Universe {
 
     /** The star at a place of the last picture, or null. */
     Found find(double x, double y) throws Exception {
-        return gpu.submit(() -> {
-            Sky.Star best = null;
-            if (story != null && story.fall() != null) {
-                return null;
-            }
-            double least = 22;
-            for (var star : sky.all()) {
-                double d = Math.hypot((star.shownX - x) * WIDTH, (star.shownY - y) * HEIGHT) - (star.mine() ? 14 : star.method() ? 3 : 0);
-                if (star.depth > 0.25 && d < least) {
-                    least = d;
-                    best = star;
-                }
-            }
-            picked = best;
-            if (best != null) {
-                boolean before = living != null && living.visit() != null && best.at == living.came();
-                return new Found(best.name, before ? best.method() ? "Machine code from " + (best.level == 4 ? "C2" : "C1") + " that was there before we came" : "A class that was there before we came" : !best.method() ? "A class" : best.level == 4 ? "Machine code from C2" : "Machine code from C1", best.at, List.copyOf(best.lines));
-            }
-            for (var place : sky.places()) {
-                double[] at = project(place.at);
-                double size = place.radius * view.get(12) / Math.max(0.5, at[2]);
-                if (place.here() && place.radius > 0 && !place.line.isEmpty() && at[2] > 0.25 && Math.hypot((at[0] - x) * WIDTH, (at[1] - y) * HEIGHT) < size) {
-                    return new Found(place.name, "A part of the JVM", Double.parseDouble(place.line.substring(1, place.line.indexOf("ns]"))), List.of(place.line));
-                }
-            }
+        return gpu.submit(() -> find(new double[] {x, y}, 22)).get();
+    }
+
+    /** @param least dots, as far as it may be away */
+    private Found find(double[] where, double least) {
+        double x = where[0];
+        double y = where[1];
+        Sky.Star best = null;
+        if (twins != null) {
+            return twins.find(this::project, x, y, least, time);
+        }
+        if (story == null || story.fall() != null || story.dive() != null) {
             return null;
-        }).get();
+        }
+        for (var star : sky.all()) {
+            double d = Math.hypot((star.shownX - x) * WIDTH, (star.shownY - y) * HEIGHT) - (star.mine() ? 14 : star.method() ? 3 : 0);
+            if (star.depth > 0.25 && d < least) {
+                least = d;
+                best = star;
+            }
+        }
+        picked = best;
+        if (best != null) {
+            boolean before = living != null && living.visit() != null && best.at == living.came();
+            return new Found(best.name, before ? best.method() ? "Machine code from " + (best.level == 4 ? "C2" : "C1") + " that was there before we came" : "A class that was there before we came" : !best.method() ? "A class" : best.level == 4 ? "Machine code from C2" : "Machine code from C1", best.at, List.copyOf(best.lines));
+        }
+        for (var place : sky.places()) {
+            double[] at = project(place.at);
+            double size = place.radius * view.get(12) / Math.max(0.5, at[2]);
+            if (place.here() && place.radius > 0 && !place.line.isEmpty() && at[2] > 0.25 && Math.hypot((at[0] - x) * WIDTH, (at[1] - y) * HEIGHT) < size) {
+                return new Found(place.name, "A part of the JVM", Double.parseDouble(place.line.substring(1, place.line.indexOf("ns]"))), List.of(place.line));
+            }
+        }
+        return null;
     }
 
     Picture frame(Look look) throws Exception {
         return gpu.submit(() -> {
             long now = System.nanoTime();
-            if (rests()) {
+            if (rests() || racing.get() && lastScene != null) { // both of the twins need the computer for themselves
+                Thread.sleep(racing.get() ? 100 : 0);
                 last = now;
                 return new Picture(lastScene, picture.getSegment().toArray(ValueLayout.JAVA_BYTE));
             }
@@ -383,18 +502,25 @@ public class Universe {
         if (story != null) {
             story.step(seconds, time);
         }
-        var to = story == null ? camera : story.view();
+        if (twins != null) {
+            twins.step(seconds, time);
+        }
+        var to = twins != null ? Twins.VIEW : story == null ? camera : story.view();
         double follow = 1 - Math.exp(-1.7 * seconds);
         camera = new Story.View(camera.x() + (to.x() - camera.x()) * follow, camera.y() + (to.y() - camera.y()) * follow, camera.z() + (to.z() - camera.z()) * follow,
                 camera.distance() + (to.distance() - camera.distance()) * follow);
         cold += ((story != null && story.paused() ? 1 : 0) - cold) * (1 - Math.exp(-6 * seconds));
         double far = Math.clamp(camera.distance() * Math.clamp(look.zoom, 0.1f, 4f), 1.2, 90);
         var fall = story == null ? null : story.fall();
-        if (fall == null) {
+        var dive = story == null ? null : story.dive();
+        if (fall != null) {
+            far = down(sky.inHeap(fall.megabytes()), fall.depth(), far, follow);
+        } else if (dive != null) {
+            var mine = sky.mine(time);
+            far = down(mine == null ? sky.place(Sky.INTERPRETER).at : mine.place(time), Math.min(1, dive.depth()), far, follow);
+        } else {
             above = null;
             hole = null;
-        } else {
-            far = down(fall, far, follow);
         }
         // the eye is in front of the map, where y is negative
         double yaw = look.yaw - Math.PI / 2;
@@ -413,10 +539,14 @@ public class Universe {
         view.set(13, WIDTH * (0.5f + Math.clamp(look.side, 0f, 0.4f)));
         view.set(14, 1f);
         int[] n = sky.fill(sprites, strokes, heap, time, seconds, story == null ? new Sky.Extra(0, new double[0], false, 0, false, 0, null, 0, 0, 0) : story.extra(cold));
+        if (twins != null) {
+            twins.fill(sprites, strokes, n, time);
+        }
         if (fall != null) {
             n[0] = fall.fill(sprites, n[0], hole, middle, right, up, far, time);
         }
-        boolean seen = !shown.isEmpty() && System.nanoTime() - watched < 400_000_000L;
+        pull(middle, right, up, out, far, seconds, n);
+        boolean seen = seen();
         handsLight += ((seen ? 1 : 0) - handsLight) * (1 - Math.exp(-9 * seconds));
         if (seen) {
             Hands.fill(shown, sprites, strokes, n, frame[0], frame[1], middle, right, up, far, handsLight);
@@ -439,20 +569,26 @@ public class Universe {
             star.shownY = at[1];
             star.depth = at[2];
         }
+        if (twins != null) {
+            var labels = new ArrayList<Label>();
+            for (int side = 0; side < 2; side++) {
+                add(labels, project(Twins.under(side)), side == 0 ? "A normal start" : "With a cache from an earlier run", twins.about(side), "place");
+            }
+            return new Scene(true, twins.at(), twins.pace(), twins.over(), false, false, twins.caption(), "", 0, labels, twins.result(), twins.over() ? 0 : Story.TWINS, twins.voice(), machine.load(), narrator.last(), List.of(), List.of(), "", null, null, true);
+        }
         var newest = sky.newest();
-        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "", null)
-                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name, fall == null ? null : fall.inside(sky.region(fall.megabytes()), story.tour() == 0));
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "", null, null, false)
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name, fall == null ? null : fall.inside(sky.region(fall.megabytes()), story.tour() == 0), story.dive() == null ? null : story.dive().shapes(story.tour() == 0), false);
     }
 
-    /** Moves the camera into the heap: one point stays where it is, and everything around it grows. @return how far the eye is from it */
-    private double down(Fall fall, double far, double follow) {
+    /** Moves the camera to one point of the map: that point stays where it is, and everything around it grows. @return how far the eye is from it */
+    private double down(double[] to, double depth, double far, double follow) {
         above = above == null ? new Story.View(camera.x(), camera.y(), camera.z(), Math.max(2 * NEAR, far)) : above;
-        double[] to = sky.inHeap(fall.megabytes());
         hole = hole == null ? to : new double[] {hole[0] + (to[0] - hole[0]) * follow, hole[1] + (to[1] - hole[1]) * follow, hole[2] + (to[2] - hole[2]) * follow};
-        double distance = above.distance() * Math.pow(NEAR / above.distance(), Math.min(1, fall.depth()));
+        double distance = above.distance() * Math.pow(NEAR / above.distance(), Math.min(1, depth));
         double rest = (distance - NEAR) / (above.distance() - NEAR);
         camera = new Story.View(hole[0] + (above.x() - hole[0]) * rest, hole[1] + (above.y() - hole[1]) * rest, hole[2] + (above.z() - hole[2]) * rest, distance);
-        return distance * Math.pow(0.4, Math.clamp(fall.depth() - 1, 0, 1));
+        return distance * Math.pow(0.4, Math.clamp(depth - 1, 0, 1));
     }
 
     /** Takes over what the million threads wrote down until now. */
@@ -481,6 +617,9 @@ public class Universe {
 
     private List<Label> labels(double far) {
         var labels = new ArrayList<Label>();
+        if (story.dive() != null && story.dive().depth() > 0.4) {
+            return labels;
+        }
         double depth = story.fall() == null ? 0 : story.fall().depth();
         if (depth > 0.5) {
             if (depth < 1.3) {
