@@ -25,6 +25,7 @@
 //SOURCES src/main/java/demo/bigjarbang/Story.java
 //SOURCES src/main/java/demo/bigjarbang/Thrown.java
 //SOURCES src/main/java/demo/bigjarbang/Universe.java
+//SOURCES src/main/java/demo/bigjarbang/Visit.java
 //SOURCES src/main/java/demo/bigjarbang/Yours.java
 //FILES META-INF/resources/app.js=src/main/resources/META-INF/resources/app.js
 //FILES META-INF/resources/index.html=src/main/resources/META-INF/resources/index.html

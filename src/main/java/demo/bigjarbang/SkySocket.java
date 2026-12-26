@@ -23,12 +23,15 @@ public class SkySocket {
     private static final int MOVED = 4000; // tells the older page not to come back by itself
     private static final Logger LOG = Logger.getLogger("BigJarBang");
 
-    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; or a place that somebody clicked. */
-    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick) {
+    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; a place that somebody clicked; programs, for a list of what runs here; the number of one of them, to visit it; or leave, to let go of it. */
+    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick, Boolean programs, Long visit, Boolean leave) {
     }
 
-    /** @param ready false while the kernels are compiled @param text the method that was run last @param ran the new JVM started @param broken why it did not @param soon what takes a moment */
-    public record News(boolean ready, String problem, String text, boolean ran, String broken, boolean picked, Universe.Found found, String soon) {
+    /** @param ready false while the kernels are compiled @param text the method that was run last @param ran the new JVM started @param broken why it did not @param soon what takes a moment @param programs that one could visit, or null */
+    public record News(boolean ready, String problem, String text, boolean ran, String broken, boolean picked, Universe.Found found, String soon, java.util.List<Visit.Program> programs) {
+        News(boolean ready, String problem, String text, boolean ran, String broken, boolean picked, Universe.Found found, String soon) {
+            this(ready, problem, text, ran, broken, picked, found, soon, null);
+        }
     }
 
     @Inject
@@ -80,6 +83,19 @@ public class SkySocket {
             universe.close();
         } else if (wish.pick != null && wish.pick.length == 2) {
             send(from, new News(true, "", null, false, null, true, universe.find(wish.pick[0], wish.pick[1]), null));
+        } else if (wish.programs != null) {
+            Thread.ofVirtual().start(() -> {
+                try {
+                    send(from, new News(true, "", null, false, null, false, null, null, Visit.programs()));
+                } catch (Yours.Broken e) {
+                    send(from, news(null, false, e.getMessage()));
+                }
+            });
+        } else if (wish.visit != null) {
+            Thread.ofVirtual().start(() -> visit(wish.visit, Boolean.TRUE.equals(wish.voice), from));
+        } else if (wish.leave != null) {
+            turns.incrementAndGet();
+            universe.leave();
         } else if (wish.run != null || wish.jar != null) {
             Thread.ofVirtual().start(() -> run(wish, from)); // the pictures go on meanwhile
         }
@@ -88,7 +104,7 @@ public class SkySocket {
     private void run(Wish wish, WebSocketConnection from) {
         int turn = turns.incrementAndGet();
         try {
-            int tour = wish.tour == null ? 0 : Math.clamp(wish.tour, 0, 3);
+            int tour = wish.tour == null ? 0 : wish.tour == Story.FILM ? Story.FILM : Math.clamp(wish.tour, 0, 3);
             boolean voice = Boolean.TRUE.equals(wish.voice) && tour > 0;
             String silent = voice ? prepare(tour, turn, from) : null;
             if (turns.get() != turn) {
@@ -105,6 +121,23 @@ public class SkySocket {
         } catch (Exception e) {
             LOG.error("The JVM did not start", e);
             send(from, news(null, false, "The JVM did not start: " + e.getMessage()));
+        }
+    }
+
+    private void visit(long pid, boolean voice, WebSocketConnection from) {
+        int turn = turns.incrementAndGet();
+        try {
+            String silent = voice ? prepare(Story.VISIT, turn, from) : null;
+            if (turns.get() == turn) {
+                send(from, new News(true, "", null, false, null, false, null, "Going in"));
+                universe.visit(pid, voice && silent == null);
+                send(from, new News(true, "", null, true, null, false, null, silent));
+            }
+        } catch (Yours.Broken e) {
+            send(from, news(null, false, e.getMessage()));
+        } catch (Exception e) {
+            LOG.error("The visit did not begin", e);
+            send(from, news(null, false, "It did not work: " + e.getMessage()));
         }
     }
 

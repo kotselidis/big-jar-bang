@@ -150,6 +150,73 @@ class BigJarBangTest {
         }
     }
 
+    /** A minute with everything in it, and its numbers at the end. */
+    @Test
+    void theFilmHasEveryScene() throws Exception {
+        var last = new Story[1];
+        var said = play(Story.FILM, last);
+        assertEquals(9, said.size(), String.join("\n", said));
+        assertTrue(said.getLast().startsWith("All of this really happened"), said.getLast());
+        assertEquals(5, last[0].result().rows().size());
+    }
+
+    /** Somebody's program: it is not ours, so it must go on as if nobody had been there. */
+    @ParameterizedTest
+    @ValueSource(strings = {"-XX:+UseG1GC", "-XX:+UseSerialGC"})
+    void aProgramThatRunsIsVisitedAndLeftAlone(String collector, @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        var source = java.nio.file.Files.writeString(folder.resolve("Busy.java"), """
+                public class Busy {
+                    static Object keep;
+                    public static void main(String[] a) throws Exception {
+                        for (int i = 0;; i++) {
+                            keep = new byte[1 << 16];
+                            if (i % 20 == 0) { Thread.sleep(1); }
+                        }
+                    }
+                }
+                """);
+        String command = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var program = new ProcessBuilder(command, "-Xmx200m", collector, source.toString(), "secret").redirectErrorStream(true).redirectOutput(folder.resolve("out").toFile()).start();
+        try {
+            Thread.sleep(2500);
+            var process = program.toHandle();
+            // the tests started it, so it is not in the list, but it can be asked by its number
+            assertTrue(Visit.programs().stream().noneMatch(p -> p.pid() == process.pid()));
+            assertEquals("Busy.java", Visit.name("jdk.compiler/com.sun.tools.javac.launcher.SourceLauncher", source + " secret"));
+            assertEquals("tool.jar", Visit.name("/opt/some/tool.jar", "--password x"));
+            try (var living = new Living(process.pid(), "Busy.java")) {
+                assertTrue(living.count(Event.Kind.CLASS, living.came()) > 400);
+                assertEquals(collector.contains("G1") ? "G1" : "Serial", living.collector());
+                assertEquals(200, living.megabytes("Heap Max Capacity"));
+                assertEquals("Our look cost it", living.setup().get(1)[0]);
+                assertTrue(living.setting("Version").startsWith(String.valueOf(Runtime.version().feature())), living.setting("Version"));
+                var sky = new Sky();
+                var story = new Story(living, sky, new Narrator(), false);
+                double now = 0;
+                long end = System.nanoTime() + 60_000_000_000L;
+                while (!(story.free() && story.tour() == 0) && System.nanoTime() < end) {
+                    story.step(0.1, now += 0.1);
+                    Thread.sleep(2);
+                }
+                assertTrue(sky.installed() > 20);
+                assertTrue(sky.about(sky.place(Sky.THREADS), now).endsWith("when we came"));
+                story.tell('g', false);
+                assertEquals(0, story.tour(), "nobody makes garbage in a program that is not ours");
+                story.tell('p', false);
+                while (story.result() == null && System.nanoTime() < end) {
+                    story.step(0.02, now += 0.02);
+                    Thread.sleep(20);
+                }
+                assertEquals("One pause", story.result().title());
+            }
+            assertTrue(program.isAlive());
+            var log = new ProcessBuilder(command.replaceAll("java$", "jcmd"), String.valueOf(process.pid()), "VM.log", "list").start();
+            assertFalse(new String(log.getInputStream().readAllBytes()).contains("jvm.log"), "its log is over");
+        } finally {
+            program.destroyForcibly();
+        }
+    }
+
     @Test
     void theNarratorKnowsHowEverythingSounds() {
         var narrator = new Narrator();

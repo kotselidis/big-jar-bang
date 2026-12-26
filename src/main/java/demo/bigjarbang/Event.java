@@ -8,6 +8,14 @@ package demo.bigjarbang;
  */
 record Event(long at, Kind kind, String name, int level, int id, long size, String line) {
 
+    /** The level of a class that is counted, but gets no star, because there are too many. */
+    static final int COUNTED = 9;
+
+    /** Whether this pause was one of a garbage collector. */
+    boolean collects() {
+        return kind == Kind.PAUSE && name.matches("(G1|Serial|Parallel|Gen|Shenandoah|[XZ]Mark|[XZ]Relocate|[XZ]Generation|[XZ]Old|[XZ]Young).*");
+    }
+
     enum Kind {
         /** Something that the JVM chose, or found out about the computer, as "Heap Region Size: 8M". */
         SETTING,
@@ -18,6 +26,8 @@ record Event(long at, Kind kind, String name, int level, int id, long size, Stri
         CLASS,
         /** A compiler begins with a method. */
         COMPILING,
+        /** Machine code that was there before we came. */
+        THERE,
         /** Its machine code is ready. */
         INSTALLED,
         /** Machine code that may no longer be entered. */

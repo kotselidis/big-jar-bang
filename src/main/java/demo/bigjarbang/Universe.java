@@ -42,8 +42,8 @@ public class Universe {
     public record Label(double x, double y, String text, String about, String kind) {
     }
 
-    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with */
-    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup) {
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with @param visit the name of somebody's program, or "" @param cut nothing to see for a film */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup, String visit, boolean cut) {
     }
 
     /** @param lines what the JVM wrote about it, word for word */
@@ -135,6 +135,25 @@ public class Universe {
         var next = new Living(text);
         this.text = text;
         begin(next, () -> new Story(next, sky, narrator, tour, voice));
+    }
+
+    /** Goes into a program that already runs. */
+    void visit(long pid, boolean voice) throws Exception {
+        var next = new Living(pid, Visit.find(pid).name());
+        begin(next, () -> new Story(next, sky, narrator, voice));
+    }
+
+    /** Lets go of it, or ends our own JVM. */
+    void leave() throws Exception {
+        gpu.submit(() -> {
+            if (living != null) {
+                living.close();
+            }
+            living = null;
+            story = null;
+            picked = null;
+            sky.clear();
+        }).get();
     }
 
     private void begin(Living next, java.util.function.Supplier<Story> tells) throws Exception {
@@ -231,7 +250,8 @@ public class Universe {
             }
             picked = best;
             if (best != null) {
-                return new Found(best.name, !best.method() ? "A class" : best.level == 4 ? "Machine code from C2" : "Machine code from C1", best.at, List.copyOf(best.lines));
+                boolean before = living != null && living.visit() != null && best.at == living.came();
+                return new Found(best.name, before ? best.method() ? "Machine code from " + (best.level == 4 ? "C2" : "C1") + " that was there before we came" : "A class that was there before we came" : !best.method() ? "A class" : best.level == 4 ? "Machine code from C2" : "Machine code from C1", best.at, List.copyOf(best.lines));
             }
             for (var place : sky.places()) {
                 double[] at = project(place.at);
@@ -321,8 +341,8 @@ public class Universe {
             star.depth = at[2];
         }
         var newest = sky.newest();
-        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of())
-                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup());
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of(), "", true)
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup(), living.visit() == null ? "" : living.visit().name, story.cut());
     }
 
     /** Takes over what the million threads wrote down until now. */

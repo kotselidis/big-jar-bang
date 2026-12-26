@@ -45,6 +45,22 @@ million.work|bf4030c7|ɐ vˈɜɹʧəwəl θɹˈɛd ɪz sˌO lˈIt ðæt wˈʌn p
 million.begin|e6be1dbe|hˈɪɹ ðA kˈʌm. ˈɛvəɹi kˈɑmət ɪz wˈʌn θɹˈɛd, ænd ɪt flˈIz fɹʌm ɪts bəɡˈɪnɪŋ tʊ ɪts ˈɛnd.
 million.sleep|a0e4c4cb|nˈW ˈɔl ʌv ðˌɛm hæv bəɡˈʌn. ðˌA slˈip fɔɹ ɐ mˈOmᵊnt, ænd ðˈɛn ˈiʧ wˈʌn wˈAks ˌʌp, ænd ˈɛndz.
 million.end|c721227d|ɐ mˈɪljᵊn θɹˈɛdz, ænd ɪt tˈʊk # sˈɛkəndz tə stˈɑɹt ðˌɛm. wˌɪð ˈɔɹdᵊnˌɛɹi θɹˈɛdz, mˈOst kəmpjˈuTəɹz wʊd ɡˈɪv ˌʌp lˈɔŋ bəfˈɔɹ ðˈæt.
+inside.here|0e69aa19|jˌu ɑɹ ɪnsˈId ɐ pɹˈOɡɹˌæm ðæt wʌz ˌɔlɹˈɛdi ɹˈʌnɪŋ. ˌɪt hˈæz # klˈæsᵻz, ænd ˈɛvəɹi stˈɑɹ ɪz wˈʌn ʌv ðˌɛm.
+inside.work|dd29a5f7|ˈɔl ʌv ðɪs wʌz ðɛɹ bəfˈɔɹ wi kˈAm. ðə blˈu ænd ɡˈOldən stˈɑɹz ɑɹ ɪts məʃˈin kˈOd, bəkˈʌz ɪt hæz wˈɜɹkt fɔɹ ɐ wˌIl.
+inside.live|b9410601|fɹˌʌm nˈW ˌɔn, wəTˈɛvəɹ lˈIts ˌʌp ɪz hˈæpᵊnɪŋ ɪnsˈId ðˈæt pɹˈOɡɹˌæm, æt ðɪs vˈɛɹi mˈOmᵊnt. ɡˌO ænd jˈuz ɪt, ænd wˈɑʧ ðə skˈI.
+pause.work|0bbe3f36|nˈW wi wˈAt fɔɹ ðə ɡˈɑɹbɪʤ kəlˈɛktəɹ. ˌæz sˈun æz ɪt stˈɑps ðə pɹˈOɡɹˌæm, ju sˈi ɪt slˈOli.
+pause.stop|021db7cf|nˈW. ˈɛvəɹi ʤˈɑvə θɹˈɛd stˈændz stˈɪl, wˌIl ðə kəlˈɛktəɹ dˈʌz ɪts wˈɜɹk.
+pause.go|5edf0c4d|ˌænd ðə pɹˈOɡɹˌæm ɡˈOz ˌɔn. ˌɪt stˈʊd stˈɪl fɔɹ # mˈɪləsˌɛkəndz.
+pause.none|7af633e0|fˌɔɹ hˈæf ɐ mˈɪnət, ðɛɹ wʌz nˈO pˈɔz æt ˈɔl. ðˌɪs pɹˈOɡɹˌæm dˈʌz nˌɑt mˌAk mˈʌʧ ɡˈɑɹbɪʤ ɹˈIt nˈW.
+film.birth|2f28c202|ðˌɪs ɪz ɐ ʤˈɑvə vˈɜɹʧəwəl məʃˈin, ɪn ðə fˈɜɹst mˈɪləsˌɛkəndz ʌv ɪts lˈIf. ˈɛvəɹi stˈɑɹ ɪz ɐ klˈæs.
+film.gold|df620772|ˌænd ðɪs ɪz wˈʌn smˈɔl mˈɛθəd. ˌɪt ɡɛts hˈɑt, tˈɜɹnz blˈu, ænd ðˈɛn ɡˈOld: ðə bˈɛst məʃˈin kˈOd ðæt ðɪs ʤˈA vˈi ˈɛm kæn mˌAk.
+film.bet|32e312e9|wˈʌn səɹpɹˈIzɪŋ nˈʌmbəɹ, ænd ðə məʃˈin kˈOd ɪz θɹˈOn əwˈA. ɐ mˈOmᵊnt lˈATəɹ, ɐ nˈu wˈʌn tˈAks ɪts plˈAs.
+film.fill|3ad4b720|nˈu ˈɑbʤəkts fˈɪl ðə hˈip.
+film.stop|dfe4ea66|ˌænd tˈIm stˈændz stˈɪl, wˌIl ðə kəlˈɛktəɹ sˈAvz wˌʌt ɪz stˈɪl nˈidᵻd.
+film.million|104f65a8|hˈɪɹ kˈʌm ɐ mˈɪljᵊn θɹˈɛdz.
+film.tornado|eb0c137d|tɔɹnˈAdO vˈi ˈɛm kˈɛɹiz ðə sˈAm mˈɛθəd tə ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ.
+film.gpu|2ef7cc5a|ˈOvəɹ ðˈɛɹ, fˈɔɹ mˈɪljᵊn θɹˈɛdz ʃˈɛɹ ɐ bˈɪljən kˈɔlz.
+film.end|aaeceabc|ˈɔl ʌv ðɪs ɹˈiᵊli hˈæpənd, ænd ˈɔl ʌv ɪt wʌz ʤˈɑvə.
 =zero|0|zˈɪɹO
 =one|0|wˈʌn
 =two|0|tˈu

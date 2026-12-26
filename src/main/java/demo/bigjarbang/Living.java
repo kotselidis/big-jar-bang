@@ -27,7 +27,11 @@ final class Living implements AutoCloseable {
     }
 
     private final Path folder;
-    private final Process process;
+    private final Process process; // or null for a visit
+    private final Visit visit; // or null for a JVM of ours
+    private static final int MOST = 2_000_000; // events of a visit
+    private volatile boolean full;
+    private volatile long cost; // nanoseconds that a program stood still because we came
     private final List<Event> events = new ArrayList<>();
     private final List<Event> pauses = new ArrayList<>();
     private final java.util.ArrayDeque<String> output = new java.util.ArrayDeque<>();
@@ -81,6 +85,7 @@ final class Living implements AutoCloseable {
             builder.environment().remove("TORNADOVM_HOME");
             started = builder.start();
             process = started;
+            visit = null;
             var reader = new Reader();
             Thread.ofPlatform().daemon().name("log").start(() -> follow(log, line -> hear(reader.read(line))));
             Thread.ofPlatform().daemon().name("words").start(() -> follow(out, this::word));
@@ -91,27 +96,86 @@ final class Living implements AutoCloseable {
         }
     }
 
+    /** Looks into a program that already runs. */
+    Living(long pid, String name) throws Yours.Broken, IOException {
+        folder = Files.createTempDirectory("big-jar-bang").toRealPath();
+        process = null;
+        Visit to = null;
+        boolean here = false;
+        try {
+            var log = folder.resolve("jvm.log");
+            to = new Visit(pid, name, log);
+            to.begin();
+            var wrote = new ArrayList<Event>(); // until we have seen the rest
+            var reader = new Reader();
+            var early = new boolean[] {true};
+            Thread.ofPlatform().daemon().name("log").start(() -> follow(log, line -> {
+                var event = reader.read(line);
+                synchronized (wrote) {
+                    if (!early[0]) {
+                        hear(event);
+                    } else if (event != null) {
+                        wrote.add(event);
+                    }
+                }
+            }));
+            var there = to.look();
+            synchronized (wrote) {
+                zero = System.nanoTime() - there.getFirst().at();
+                mark = there.getFirst().at();
+                there.forEach(this::hear);
+                Visit.meanwhile(there, wrote).forEach(this::hear);
+                cost = wrote.stream().filter(e -> e.kind() == Event.Kind.PAUSE && e.name().equals("PrintClassHierarchy")).mapToLong(Event::size).sum();
+                early[0] = false;
+            }
+            here = true;
+        } finally {
+            visit = to;
+            if (!here) {
+                close();
+            }
+        }
+    }
+
+    /** The visit, or null for a JVM of ours. */
+    Visit visit() {
+        return visit;
+    }
+
+    /** When a visit began, on the clock of that JVM. */
+    long came() {
+        return mark;
+    }
+
     /** Reads a file while somebody still writes it. */
     private void follow(Path file, Consumer<String> to) {
         try {
             while (open && !Files.exists(file)) {
                 Thread.sleep(2);
             }
-            try (var in = new RandomAccessFile(file.toFile(), "r")) {
-                var line = new java.io.ByteArrayOutputStream();
-                byte[] some = new byte[1 << 16];
-                while (open) {
-                    int n = in.read(some);
-                    if (n <= 0) {
-                        Thread.sleep(4);
-                        continue;
-                    }
-                    for (int i = 0; i < n; i++) {
-                        if (some[i] != '\n') {
-                            line.write(some[i]);
-                        } else {
-                            to.accept(line.toString(StandardCharsets.UTF_8));
-                            line.reset();
+            var line = new java.io.ByteArrayOutputStream();
+            byte[] some = new byte[1 << 16];
+            while (open) {
+                var key = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class).fileKey();
+                boolean old = false; // a visited JVM puts a full file away, and begins a new one
+                try (var in = new RandomAccessFile(file.toFile(), "r")) {
+                    while (open) {
+                        int n = in.read(some);
+                        if (n <= 0) {
+                            if (old) {
+                                break;
+                            }
+                            Thread.sleep(4);
+                            old = visit != null && in.getFilePointer() > 1 << 20 && Files.exists(file) && !java.util.Objects.equals(key, Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class).fileKey());
+                            continue;
+                        }
+                        for (int i = 0; i < n; i++) {
+                            if (some[i] != '\n') {
+                                line.write(some[i]);
+                            } else {
+                                to.accept(line.toString(StandardCharsets.UTF_8));
+                                line.reset();
+                            }
                         }
                     }
                 }
@@ -122,7 +186,7 @@ final class Living implements AutoCloseable {
     }
 
     private void hear(Event event) {
-        if (event == null) {
+        if (event == null || full) {
             return;
         }
         long now = System.nanoTime();
@@ -133,6 +197,10 @@ final class Living implements AutoCloseable {
                 pauses.add(event);
             } else if (event.kind() == Event.Kind.CLASS && event.name().equals("Mark")) {
                 mark = event.at();
+            }
+            if (visit != null && events.size() > MOST) {
+                full = true;
+                Thread.startVirtualThread(visit::leave);
             }
         }
     }
@@ -152,7 +220,7 @@ final class Living implements AutoCloseable {
     /** The garbage collector, such as G1, or "". */
     String collector() {
         synchronized (events) {
-            return events.stream().limit(2000).filter(e -> e.kind() == Event.Kind.PART && e.name().equals(Sky.HEAP)).findFirst().map(e -> e.line().substring(e.line().indexOf("Using ") + 6)).orElse("");
+            return events.stream().limit(2000).filter(e -> e.kind() == Event.Kind.PART && e.name().equals(Sky.HEAP)).findFirst().map(Sky::collector).orElse("");
         }
     }
 
@@ -175,17 +243,29 @@ final class Living implements AutoCloseable {
             return setup;
         }
         var rows = new ArrayList<String[]>();
-        if (collector().isEmpty() || megabytes("Heap Max Capacity") == 0) {
+        if (visit != null) {
+            if (mark < 0) {
+                return rows; // not in yet
+            }
+            rows.add(new String[] {"Program", visit.name});
+            if (cost > 0) {
+                rows.add(new String[] {"Our look cost it", String.format(java.util.Locale.ROOT, "%.1f ms", cost / 1e6)});
+            }
+        }
+        boolean heap = megabytes("Heap Max Capacity") > 0;
+        if (collector().isEmpty() || !heap && visit == null) {
             return rows;
         }
         String workers = setting("Parallel Workers");
         rows.add(new String[] {"Collector", collector() + (workers.isEmpty() ? "" : ", up to " + workers + " threads")});
-        rows.add(new String[] {"Heap", size(megabytes("Heap Initial Capacity")) + ", may grow to " + size(megabytes("Heap Max Capacity"))});
+        if (heap) {
+            rows.add(new String[] {"Heap", size(megabytes("Heap Initial Capacity")) + ", may grow to " + size(megabytes("Heap Max Capacity"))});
+        }
         if (!setting("Heap Region Size").isEmpty()) {
             rows.add(new String[] {"Heap regions", size(megabytes("Heap Region Size")) + " each"});
         }
         rows.add(new String[] {"Version", setting("Version").replaceAll(" \\(.*", "")});
-        if (!workers.isEmpty()) { // among the last of these lines
+        if (!workers.isEmpty() || visit != null) { // among the last of these lines
             setup = rows;
         }
         return rows;
@@ -232,6 +312,9 @@ final class Living implements AutoCloseable {
     }
 
     void ask(char wish) {
+        if (process == null) {
+            return; // it is not our program
+        }
         try {
             var to = process.getOutputStream();
             to.write(wish);
@@ -274,6 +357,13 @@ final class Living implements AutoCloseable {
         }
     }
 
+    /** How many there were at one moment. */
+    long count(Event.Kind kind, long at) {
+        synchronized (events) {
+            return events.stream().takeWhile(e -> e.at() <= at).filter(e -> e.kind() == kind).count();
+        }
+    }
+
     /** The classes that came out of the jar. */
     List<Event> thrown() {
         synchronized (events) {
@@ -307,17 +397,24 @@ final class Living implements AutoCloseable {
     }
 
     boolean alive() {
-        return process.isAlive();
+        return process == null ? !full && visit.alive() : process.isAlive();
     }
 
     /** The last words of a JVM that ended. */
     String lastWords() {
-        return lastWords;
+        return full ? "We let it go after two million events, so that nobody runs out of memory. It goes on without us." : lastWords;
     }
 
     @Override
     public void close() {
         open = false;
+        if (process == null) {
+            if (visit != null) {
+                visit.leave();
+            }
+            delete();
+            return;
+        }
         process.destroyForcibly();
         process.onExit().thenRun(this::delete);
     }

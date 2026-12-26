@@ -168,7 +168,9 @@ final class Sky {
     private int thrown; // packages around the jar
     private int classesThrown;
     private int compiled;
-    private int installed;
+    private final java.util.Set<Integer> installed = new java.util.HashSet<>(); // numbers of the compilations whose machine code can be used
+    private int visited; // Java threads, when we came to somebody's program, or 0
+    private int loaded;
     private int collections;
     private double lastPause;
     private String lastCollected = "";
@@ -205,7 +207,9 @@ final class Sky {
         thrown = 0;
         classesThrown = 0;
         compiled = 0;
-        installed = 0;
+        installed.clear();
+        visited = 0;
+        loaded = 0;
         collections = 0;
         end = 0;
         lastPause = 0;
@@ -250,7 +254,7 @@ final class Sky {
                 if (event.name().equals(HEAP)) {
                     places.get(COLLECTOR).since = now;
                     places.get(COLLECTOR).line = event.line();
-                    collector = event.line().substring(event.line().indexOf("Using ") + 6);
+                    collector = collector(event);
                 }
             }
             case CLASS -> load(event, now);
@@ -258,6 +262,9 @@ final class Sky {
                 note(event);
                 var compiler = places.get(event.level() == 4 ? C2 : C1);
                 compiler.busy = now;
+                if (code.size() >= MOST / 3 && visited > 0) { // the oldest makes room
+                    code.remove(code.keySet().iterator().next());
+                }
                 if (code.size() < MOST / 3) {
                     var star = new Star(event.name(), event.id(), event.level(), null, now, event.at(), lines.get(event.name()));
                     star.bytes = event.size();
@@ -271,9 +278,19 @@ final class Sky {
                 }
                 compiled++;
             }
+            case THERE -> {
+                installed.add(event.id());
+                if (event.size() > 0) {
+                    note(event);
+                    var star = new Star(event.name(), event.id(), event.level(), null, now, event.at(), lines.get(event.name()));
+                    star.go(places.get(event.level() == 4 ? C2 : C1).at, now, 1e-3);
+                    star.landed = star.go(slot(star), now, HOP + 1.2 * part(event.name(), 5));
+                    code.put(event.id(), star);
+                }
+            }
             case INSTALLED -> {
                 note(event);
-                installed++;
+                installed.add(event.id());
                 var star = code.get(event.id());
                 if (star != null) {
                     star.landed = star.go(slot(star), now, HOP);
@@ -281,9 +298,9 @@ final class Sky {
             }
             case GONE -> {
                 note(event);
+                installed.remove(event.id());
                 var star = code.get(event.id());
                 if (star != null && star.landed != Double.MAX_VALUE) {
-                    installed--;
                     star.gone = Math.max(now, star.landed);
                 } else if (star != null) {
                     star.gone = now;
@@ -297,12 +314,15 @@ final class Sky {
             }
             case REGION -> region(event, now);
             case SETTING -> {
+                if (event.name().startsWith("Java threads: ")) {
+                    visited = Integer.parseInt(event.name().substring(14));
+                }
                 if (event.name().matches("Heap Region Size: \\d+M")) {
                     regionSize = Integer.parseInt(event.name().replaceAll("\\D", ""));
                 }
             }
             case PAUSE -> {
-                if (event.name().startsWith("G1")) {
+                if (event.collects()) {
                     collections++;
                     lastPause = event.size() / 1e6;
                     places.get(COLLECTOR).busy = now;
@@ -310,6 +330,12 @@ final class Sky {
             }
             case COLLECTED -> lastCollected = event.name();
         }
+    }
+
+    /** The name of the collector, out of the line that tells about the heap. */
+    static String collector(Event heap) {
+        int at = heap.line().indexOf("Using ");
+        return at < 0 ? Visit.collector(heap.line()) : heap.line().substring(at + 6);
     }
 
     private void note(Event event) {
@@ -349,7 +375,7 @@ final class Sky {
     }
 
     int installed() {
-        return Math.max(0, installed);
+        return installed.size();
     }
 
     private void load(Event event, double now) {
@@ -361,7 +387,11 @@ final class Sky {
             jarred.add(owner(name));
             classesThrown++;
         }
-        if (classes.size() >= MOST / 2 || classes.containsKey(name)) {
+        if (classes.containsKey(name)) {
+            return;
+        }
+        loaded++;
+        if (classes.size() >= MOST / 2 || event.level() == Event.COUNTED) {
             return;
         }
         boolean abroad = name.startsWith("uk.ac.manchester.tornado");
@@ -435,7 +465,7 @@ final class Sky {
     }
 
     int classes() {
-        return classes.size();
+        return loaded;
     }
 
     Star newest() {
@@ -482,16 +512,16 @@ final class Sky {
     /** A few words about a part, for under its name. */
     String about(Place place, double now) {
         return switch (place.name) {
-            case LOADER -> String.format("%,d classes", classes.size());
-            case THREADS -> threads > 1 ? "main and " + threads + " more" : "main";
+            case LOADER -> String.format("%,d classes%s", loaded, loaded < 1.5 * classes.size() ? "" : ", a star for every " + Narrator.nth(Math.round(loaded / (double) classes.size())));
+            case THREADS -> visited > 0 ? visited + " when we came" : threads > 1 ? "main and " + threads + " more" : "main";
             case INTERPRETER -> mine(now) == null && classes.containsKey("Yours") ? "runs your method" : "runs what is not compiled";
             case C1, C2 -> {
                 var star = underway(place.name.equals(C2), now);
                 yield star == null ? place.name.equals(C1) ? "compiles fast" : "compiles for speed" : star.mine() ? "compiles your method" : "compiles " + brief(star.name);
             }
-            case CODE -> String.format("%,d pieces of machine code", Math.max(0, installed));
+            case CODE -> String.format("%,d pieces of machine code", installed.size());
             case HEAP -> used[1] == 0 ? "" : String.format("%,d of %,d MB in use", used[0] * regionSize, used[1] * regionSize);
-            case COLLECTOR -> !collector.equals("G1") ? collector : collector + (collections == 0 ? ", no pause yet" : String.format(java.util.Locale.ROOT, ", %d %s, last %.1f ms%s", collections, collections == 1 ? "pause" : "pauses", lastPause, lastCollected.isEmpty() ? "" : ", " + lastCollected));
+            case COLLECTOR -> collector + (collections == 0 ? ", no pause yet" : String.format(java.util.Locale.ROOT, ", %d %s, last %.1f ms%s", collections, collections == 1 ? "pause" : "pauses", lastPause, lastCollected.isEmpty() ? "" : ", " + lastCollected));
             case JAR -> String.format("%,d of its classes", classesThrown);
             case NATIVE -> "outside of the heap";
             case TORNADO -> "compiles Java for the GPU";

@@ -85,3 +85,12 @@ body.editing #sky { opacity: .3; } body.editing #names { visibility: hidden; }
 #setup { margin: 8px 0 0 -8px; padding: 5px 8px; border-radius: 8px; background: rgb(5 8 14 / .72); color: var(--quiet); } #setup h2 { font-size: inherit; font-weight: 650; color: #fff; margin: 0; } #setup dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 2px 0 0; } #setup dt { color: #c4cedb; } #setup dd { margin: 0; }
 body.numbers #caption { left: 32px; right: 480px; width: auto; transform: none; } body.numbers.beside #caption { right: 862px; }
 @media (max-width: 1250px) { body.numbers #caption, body.numbers.beside #caption { right: 32px; bottom: auto; top: 130px; } }
+#others { display: flex; flex-wrap: wrap; gap: 0 22px; } #panel.box #others { width: 100%; gap: 0 16px; } #panel.box #others .link { margin-top: 3px; }
+#programs h2, #guest h2 { margin-top: 12px; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; } #panel.box #programs h2, #panel.box #guest h2 { margin-top: 0; font-size: 15px; }
+#list { list-style: none; padding: 0; margin: 10px 0; max-height: 40vh; overflow-y: auto; display: grid; gap: 6px; } #list button { width: 100%; text-align: left; display: flex; flex-direction: column; } #list b { font: 600 15px/1.4 var(--mono); overflow-wrap: anywhere; } #list span { font-size: 13px; color: var(--quiet); }
+.links { display: flex; gap: 22px; } #guest .go { margin-top: 10px; }
+#rec { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 7px 14px; border-radius: 8px; background: rgb(120 18 24 / .88); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; white-space: pre; }
+body.filming #panel, body.filming #result, body.filming #moments, body.filming #film, body.filming #edit, body.filming #again, body.filming #voice, body.filming #music { visibility: hidden; }
+#cinema { position: fixed; z-index: 4; inset: 0; margin: auto; width: min(1100px, 92vw); height: fit-content; max-height: 94vh; overflow: auto; padding: 18px 20px; background: rgb(8 11 18 / .96); border: 1px solid rgb(255 255 255 / .16); border-radius: 12px; }
+#cinema h2 { font-size: 23px; } #reel { display: block; width: 100%; max-height: 68vh; margin: 12px 0 14px; background: #000; border-radius: 8px; }
+a.button { text-decoration: none; background: var(--gold); color: #1c1206; font-weight: 650; padding: 10px 18px; border-radius: 8px; } a.button:hover { background: #ffcd7a; } a.button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

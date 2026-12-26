@@ -16,6 +16,7 @@ function connect() {
   socket.onmessage = e => typeof e.data === 'string' ? hear(JSON.parse(e.data)) : arrive(e.data)
   socket.onclose = e => {
     $('run').disabled = $('open').disabled = $('start').disabled = false
+    if (film) cancel('The connection was lost, so there is no film.')
     if (e.code === 4000) { say('The universe moved to another tab. Reload this page to get it back.'); return }
     say('Connection lost. Trying again.'); started = false; setTimeout(connect, 2000)
   }
@@ -48,13 +49,15 @@ function show(bytes) {
   pen.putImageData(new ImageData(new Uint8ClampedArray(bytes, 4 + n), sky.width, sky.height), 0, 0)
   label(scene.labels)
   running = scene.running
+  guest(scene.visit)
+  if (film) shot(scene)
   busy(scene.load, scene.narrator)
   arrange()
   if (!running) return
   $('clock').innerHTML = `${(scene.at / 1e6).toLocaleString('en', { minimumFractionDigits: scene.live ? 0 : 3, maximumFractionDigits: scene.live ? 0 : 3 })}<small>milliseconds since the JVM started</small>`
   put('pace', scene.pace)
   if (scene.classes !== classes) { classes = scene.classes; grew = performance.now() }
-  put('newest', scene.newest && performance.now() - grew < 4000 && `${scene.classes.toLocaleString('en')} ${scene.classes === 1 ? 'class' : 'classes'}. Newest: ${scene.newest}`)
+  put('newest', scene.newest && !(scene.visit && tour) && performance.now() - grew < 4000 && `${scene.classes.toLocaleString('en')} ${scene.classes === 1 ? 'class' : 'classes'}. Newest: ${scene.newest}`)
   put('caption', editing ? '' : scene.caption || (box ? '' : $('said').textContent))
   if (tour && !scene.tour) told = tour
   tour = scene.tour
@@ -142,28 +145,33 @@ function frame() {
 }
 
 function label(labels) {
-  const dots = devicePixelRatio || 1, f = frame()
+  const dots = devicePixelRatio || 1
   if (names.width !== Math.round(innerWidth * dots)) names.width = Math.round(innerWidth * dots)
   if (names.height !== Math.round(innerHeight * dots)) names.height = Math.round(innerHeight * dots)
   ink.setTransform(dots, 0, 0, dots, 0, 0); ink.clearRect(0, 0, innerWidth, innerHeight)
   ink.shadowColor = '#000'; ink.shadowBlur = 6
   const taken = [] // no names under the boxes
   for (const id of ['time', 'panel', 'result', 'found', 'tech', 'side', 'caption', 'ways']) { const r = $(id).getBoundingClientRect(); if (r.width) taken.push({ x: r.x, y: r.y, w: r.width, h: r.height }) }
+  write(ink, frame(), innerWidth, 1, labels, taken)
+}
+
+/** The names on the picture. @param size of the letters */
+function write(ink, f, width, size, labels, taken) {
   const free = (x, y, w, h) => !taken.some(t => x < t.x + t.w + 6 && t.x < x + w + 6 && y < t.y + t.h && t.y < y + h) && taken.push({ x, y, w, h })
   for (const l of labels) { // the important ones come first, and nobody writes over them
     let px = f.left + l.x * f.w
     const py = f.top + l.y * f.h
     if (l.kind === 'place') { // under its place, with what it does now
-      ink.textAlign = 'center'; ink.font = '600 15px system-ui, sans-serif'
+      ink.textAlign = 'center'; ink.font = `600 ${15 * size}px system-ui, sans-serif`
       let w = ink.measureText(l.text).width
-      ink.font = '13px system-ui, sans-serif'; w = Math.max(w, ink.measureText(l.about).width)
-      if (px > 0 && px < innerWidth) px = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, px)) // whole words at the edges
-      if (!free(px - w / 2, py, w, 36)) continue
-      ink.fillStyle = '#b4c1d3'; ink.fillText(l.about, px, py + 31)
-      ink.font = '600 15px system-ui, sans-serif'; ink.fillStyle = '#fff'; ink.fillText(l.text, px, py + 14)
+      ink.font = `${13 * size}px system-ui, sans-serif`; w = Math.max(w, ink.measureText(l.about).width)
+      if (px > 0 && px < width) px = Math.max(w / 2 + 10, Math.min(width - w / 2 - 10, px)) // whole words at the edges
+      if (!free(px - w / 2, py, w, 36 * size)) continue
+      ink.fillStyle = '#b4c1d3'; ink.fillText(l.about, px, py + 31 * size)
+      ink.font = `600 ${15 * size}px system-ui, sans-serif`; ink.fillStyle = '#fff'; ink.fillText(l.text, px, py + 14 * size)
       continue
     }
-    ink.textAlign = 'left'; ink.font = l.kind === 'famous' ? '12px system-ui, sans-serif' : '600 16px system-ui, sans-serif'
+    ink.textAlign = 'left'; ink.font = l.kind === 'famous' ? `${12 * size}px system-ui, sans-serif` : `600 ${16 * size}px system-ui, sans-serif`
     const mine = l.kind === 'mine', x = px + (mine ? 20 : 8), y = py + (mine ? -16 : 4)
     if (!free(x, y - 13, ink.measureText(l.text).width, 17)) continue
     ink.fillStyle = l.kind === 'famous' ? '#8f9db1' : '#fff'; ink.fillText(l.text, x, y)
@@ -171,6 +179,7 @@ function label(labels) {
 }
 
 function hear(news) {
+  if (news.programs) { list(news.programs); return }
   if (news.picked) { found(news.found); return }
   if (news.text && !code.value) { code.value = news.text; paint() }
   if (!news.ready) {
@@ -180,15 +189,15 @@ function hear(news) {
   }
   if (!started) { started = true; say('') }
   if (news.soon !== null) say(news.soon)
-  if (news.ran) { hush(); editing = false; told = 0; saying = ''; if (!news.soon) say(''); wanted.zoom = 1; found(null); $('run').disabled = $('open').disabled = $('start').disabled = false; document.activeElement?.blur() }
-  if (news.broken) { say(news.broken); $('run').disabled = $('open').disabled = $('start').disabled = false }
+  if (news.ran) { if (going) guest(going); going = ''; hush(); editing = false; told = 0; saying = ''; if (!news.soon) say(''); wanted.zoom = 1; found(null); $('run').disabled = $('open').disabled = $('start').disabled = false; document.activeElement?.blur() }
+  if (news.broken) { if (film) cancel(''); going = ''; for (const b of $('list').querySelectorAll('button')) b.disabled = false; say(news.broken); $('run').disabled = $('open').disabled = $('start').disabled = false }
 }
 
 function say(text) { put('said', text) }
 function arrange() {
   $('panel').hidden = !editing && !box; $('panel').classList.toggle('box', !editing)
   document.body.classList.toggle('beside', !editing && box && !spot)
-  $('edit').ariaPressed = box; put('edit', jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing
+  $('edit').ariaPressed = box; put('edit', visiting ? 'Program' : jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing
   $('tech').hidden = !$('found').hidden
   if (editing) $('result').hidden = true; else if (shown) $('result').hidden = false
   $('caption').hidden = editing
@@ -220,10 +229,39 @@ async function thrown(file) {
     say(''); holds(what)
   } catch (e) { say(e.message) }
 }
+let visiting = '', listing = false, going = ''
+/** Which of the four sides the box shows: a method, a jar, the programs that run, or the one that we look into. */
+function sides() {
+  const side = listing ? 'programs' : visiting ? 'guest' : jar ? 'jar' : 'mine'
+  for (const id of ['mine', 'jar', 'programs', 'guest']) $(id).hidden = id !== side
+  $('intro').hidden = side !== 'mine'; $('moments').hidden = !!jar && !visiting; $('theirs').hidden = !jar || !!visiting; $('film').hidden = !!jar || !!visiting
+  for (const b of $('moments').children) b.hidden = (b.dataset.moment === 'p') !== !!visiting
+  put('holds', { mine: 'Your method', jar: 'Your jar', programs: 'Programs', guest: 'The program' }[side])
+  $('panel').ariaLabel = $('holds').textContent
+}
+function guest(name) {
+  if (name === visiting || going && name !== going) return
+  visiting = name; if (name) listing = false
+  put('host', name); sides(); place()
+}
+/** The programs that one could look into. */
+function list(programs) {
+  listing = true; sides(); say(programs.length ? '' : 'No other Java program runs here now. Start one, and look again.')
+  $('list').replaceChildren(...programs.map(p => {
+    const li = document.createElement('li'), b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span')
+    name.textContent = p.name; about.textContent = `${p.since ? `runs for ${p.since}, ` : ''}process ${p.pid}`; b.append(name, about); li.append(b)
+    b.onclick = () => { for (const o of $('list').querySelectorAll('button')) o.disabled = true; hush(); jar = null; going = p.name; say('Going in'); send({ visit: p.pid, voice: $('voice').ariaPressed === 'true' }) }
+    return li
+  }))
+  place()
+}
+$('visit').onclick = $('refresh').onclick = () => { say('Looking for Java programs'); send({ programs: true }) }
+$('home').onclick = () => { listing = false; say(''); sides(); place() }
+$('leave').onclick = () => { hush(); send({ leave: true }); visiting = ''; editing = box = true; found(null); say(''); sides(); place(); arrange() }
+
 function holds(what) {
   jar = what
-  $('mine').hidden = $('intro').hidden = $('moments').hidden = !!jar; $('jar').hidden = !jar; $('theirs').hidden = !jar
-  put('holds', jar ? 'Your jar' : 'Your method')
+  listing = false; sides()
   if (jar) {
     put('jarname', jar.name)
     put('jarabout', `${jar.classes.toLocaleString('en')} classes, ${(jar.bytes / 1e6).toFixed(1)} MB. ${jar.main ? `Main class: ${jar.main}` : 'A library, without a main class.'}`)
@@ -298,8 +336,8 @@ grab.addEventListener('keydown', e => {
 })
 addEventListener('resize', place)
 new ResizeObserver(() => document.body.style.setProperty('--floor', `${Math.max(88, $('ways').offsetHeight + 44)}px`)).observe($('ways')) // everything stands above the buttons
-$('again').onclick = () => { hush(); wanted.zoom = 1; found(null); send({ again: true }) }
-$('skip').onclick = () => { hush(); send({ skip: true }) }
+$('again').onclick = () => { hush(); if (film) cancel('The film ended early, so it was not kept.'); wanted.zoom = 1; found(null); send({ again: true }) }
+$('skip').onclick = () => { hush(); if (film) cancel('The film ended early, so it was not kept.'); send({ skip: true }) }
 for (const b of $('moments').children) b.onclick = () => { wanted.zoom = 1; found(null); touched = -1e9; send({ close: true }); send({ moment: b.dataset.moment, voice: $('voice').ariaPressed === 'true' }) }
 $('done').onclick = () => send({ close: true })
 $('close').onclick = () => found(null)
@@ -325,7 +363,7 @@ function paint() {
 code.addEventListener('input', paint)
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar) { e.preventDefault(); run(0) }
-  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (running) { box = false; arrange() } }
+  if (e.key === 'Escape') { if (!$('cinema').hidden) $('leavefilm').click(); else if (!$('found').hidden) found(null); else if (running) { box = false; arrange() } }
 })
 
 const fingers = new Map()
@@ -351,5 +389,130 @@ sky.addEventListener('pointerup', e => {
 sky.addEventListener('pointercancel', e => fingers.delete(e.pointerId))
 const zoom = by => { wanted.zoom = Math.max(0.12, Math.min(3, wanted.zoom * by)); touched = performance.now() }
 sky.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.002)) }, { passive: false })
+
+// ---- a film: the pictures, the words and the sound of a story, recorded by the browser. It never leaves this computer
+const FILM = 10, KINDS_OF_FILM = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+const screen = document.createElement('canvas'), paper = screen.getContext('2d', { alpha: false })
+screen.width = sky.width; screen.height = sky.height
+let film = null, spoken = null
+function shoot() {
+  if (film || socket.readyState !== WebSocket.OPEN) return
+  const type = window.MediaRecorder && KINDS_OF_FILM.find(t => MediaRecorder.isTypeSupported(t))
+  if (!type || !hall) { say('This browser cannot record a film.'); return }
+  if (!spoken) { spoken = hall.createMediaElementSource(narrator); spoken.connect(hall.destination) }
+  const ears = hall.createMediaStreamDestination()
+  spoken.connect(ears); volume.connect(ears)
+  const stream = new MediaStream([...screen.captureStream(30).getVideoTracks(), ...ears.stream.getAudioTracks()])
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6, audioBitsPerSecond: 160e3 })
+  film = { recorder, stream, ears, type, parts: [], seconds: 0, last: 0, over: 0, card: null }
+  recorder.ondataavailable = e => { if (e.data.size) film?.parts.push(e.data) }
+  $('cinema').hidden = true; $('reel').pause()
+  document.body.classList.add('filming'); $('rec').hidden = false; put('rec', 'Getting ready to film')
+  run(FILM)
+}
+/** Music does not jump where the waiting is cut out. */
+const hold = on => { if (band) band.source.playbackRate.value = on ? 0 : 1 }
+function shot(scene) {
+  const f = film, now = performance.now(), on = f.recorder.state
+  if (on === 'inactive' && scene.tour !== FILM) return // the last universe is still there
+  if (on !== 'inactive' && scene.tour !== FILM && !f.card) {
+    if (!scene.result) { cancel('The film ended early, so it was not kept.'); return }
+    f.card = scene.result; f.over = f.seconds
+  }
+  const cut = scene.cut && !f.card || document.hidden
+  if (cut) {
+    if (on === 'recording') { f.recorder.pause(); hold(true) }
+    if (on !== 'inactive') put('rec', `● ${clock(f.seconds)}  Waiting for a measurement. This is not in the film`)
+    f.last = 0
+    return
+  }
+  if (on === 'inactive') f.recorder.start(1000)
+  else if (on === 'paused') { f.recorder.resume(); hold(false) }
+  f.seconds += f.last ? (now - f.last) / 1000 : 0; f.last = now
+  put('rec', `● ${clock(f.seconds)}  Filming. Keep this tab in front`)
+  develop(scene, f)
+  if (f.seconds > 2) f.poster ||= screen.toDataURL('image/jpeg')
+  if (f.card && f.seconds > f.over + 5.5) wrap()
+}
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const letters = (weight, size) => { paper.font = `${weight} ${size}px system-ui, sans-serif` }
+/** One picture of the film, with everything that is written on it. */
+function develop(scene, f) {
+  const w = screen.width, h = screen.height
+  paper.shadowBlur = 0; paper.globalAlpha = 1; paper.drawImage(sky, 0, 0)
+  paper.shadowColor = '#000'; paper.shadowBlur = 10
+  if (f.card) { credits(f, w, h); return }
+  const taken = [{ x: 0, y: 0, w: 900, h: 130 }, { x: 0, y: h - 150, w, h: 150 }]
+  if (f.seconds > 3.4) write(paper, { left: 0, top: 0, w, h }, w, 1.35, scene.labels, taken)
+  paper.textAlign = 'left'; paper.fillStyle = scene.paused ? '#a9d4ff' : '#fff'; letters(300, 64)
+  const digits = scene.live ? 0 : 3, time = (scene.at / 1e6).toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  paper.fillText(time, 40, 84)
+  const wide = paper.measureText(time).width
+  letters(400, 27); paper.fillStyle = '#93a0b2'; paper.fillText('milliseconds since the JVM started', 40 + wide + 14, 84)
+  letters(600, 25); paper.fillStyle = scene.paused ? '#a9d4ff' : '#ffbe55'; paper.fillText(scene.pace, 42, 122)
+  paper.textAlign = 'right'; letters(400, 19); paper.fillStyle = '#93a0b2'
+  const facts = Object.fromEntries(scene.setup)
+  if (facts.Version) { paper.fillText(`${scene.load.cpuName}, ${scene.load.cores} cores`, w - 40, 56); paper.fillText(`Java ${facts.Version}, ${facts.Collector.split(',')[0]}`, w - 40, 84) }
+  paper.textAlign = 'center'; letters(550, 36); paper.fillStyle = '#fff'
+  const text = lines(scene.caption, w - 260)
+  text.forEach((line, i) => paper.fillText(line, w / 2, h - 58 - 46 * (text.length - 1 - i)))
+  const title = Math.min(1, f.seconds / 0.6, (3.6 - f.seconds) / 0.9)
+  if (title > 0) { paper.globalAlpha = title; letters(650, 118); paper.fillText('Big Jar Bang', w / 2, h / 2); letters(400, 32); paper.fillText('A real JVM, drawn from its own log', w / 2, h / 2 + 62); paper.globalAlpha = 1 }
+}
+/** In as few lines as fit, and all about as long. */
+function lines(text, width) {
+  const words = text.split(' ').filter(Boolean), n = Math.ceil(paper.measureText(text).width / width), all = []
+  const goal = paper.measureText(text).width / Math.max(1, n) * 1.04
+  let line = ''
+  for (const word of words) { if (line && all.length < n - 1 && paper.measureText(`${line} ${word}`).width > goal) { all.push(line); line = word } else line = line ? `${line} ${word}` : word }
+  return line ? [...all, line] : all
+}
+function credits(f, w, h) {
+  const { title, rows, note } = f.card, dark = Math.min(1, (f.seconds - f.over) / 0.8), left = 330, right = w - 330
+  paper.globalAlpha = dark * 0.78; paper.shadowBlur = 0; paper.fillStyle = '#03050a'; paper.fillRect(0, 0, w, h); paper.globalAlpha = dark
+  paper.textAlign = 'center'; paper.fillStyle = '#fff'; letters(650, 58); paper.fillText(title, w / 2, 190)
+  rows.forEach(([a, b], i) => {
+    const y = 300 + 68 * i
+    paper.fillStyle = 'rgb(255 255 255 / .14)'; paper.fillRect(left, y + 20, right - left, 1)
+    paper.textAlign = 'left'; paper.fillStyle = '#c4cedb'; letters(400, 30); paper.fillText(a, left, y)
+    paper.textAlign = 'right'; paper.fillStyle = '#ffbe55'; letters(650, 34); paper.fillText(b, right, y)
+  })
+  const y = 300 + 68 * rows.length + 30
+  paper.textAlign = 'center'; paper.fillStyle = '#93a0b2'; letters(400, 24); paper.fillText(note, w / 2, y)
+  paper.fillStyle = '#fff'; paper.font = '500 32px ui-monospace, Menlo, monospace'; paper.fillText('jbang bigjarbang@kotselidis/big-jar-bang', w / 2, y + 84)
+  paper.globalAlpha = 1
+}
+function strike() {
+  const f = film
+  film = null
+  document.body.classList.remove('filming'); $('rec').hidden = true; hold(false)
+  spoken.disconnect(f.ears); volume.disconnect(f.ears); for (const track of f.stream.getTracks()) track.stop()
+}
+function cancel(why) {
+  const { recorder } = film
+  recorder.ondataavailable = recorder.onstop = null
+  if (recorder.state !== 'inactive') recorder.stop()
+  strike(); say(why)
+}
+function wrap() {
+  const f = film
+  f.recorder.ondataavailable = e => { if (e.data.size) f.parts.push(e.data) }
+  f.recorder.onstop = () => {
+    const blob = new Blob(f.parts, { type: f.type.split(';')[0] })
+    if ($('reel').src) URL.revokeObjectURL($('reel').src)
+    $('reel').poster = f.poster; $('reel').src = $('save').href = URL.createObjectURL(blob)
+    $('save').download = `big-jar-bang.${f.type.includes('mp4') ? 'mp4' : 'webm'}`
+    put('size', `${clock(f.seconds)} minutes, ${(blob.size / 1e6).toFixed(0)} MB. It is only in this tab until you save it.`)
+    $('cinema').hidden = false; send({ close: true })
+  }
+  f.recorder.stop(); strike()
+}
+document.addEventListener('visibilitychange', () => {
+  if (!film) return
+  if (document.hidden) { if (film.recorder.state === 'recording') { film.recorder.pause(); hold(true) } film.quiet = !narrator.paused; narrator.pause() }
+  else if (film.quiet) narrator.play()
+})
+$('shoot').onclick = $('film').onclick = shoot
+$('leavefilm').onclick = () => { $('cinema').hidden = true; $('reel').pause() }
 
 connect()

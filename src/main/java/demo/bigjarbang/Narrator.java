@@ -42,7 +42,7 @@ public class Narrator {
     private static final Logger LOG = Logger.getLogger("BigJarBang");
     private static final String FROM = "https://huggingface.co/simonfxr/kokoro.cpp-GGUF/resolve/c64650d0950e0b718b6eeb2f18620e25daf5c90b/";
     private static final double SPEED = 0.9; // calm
-    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu."};
+    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu.", "pause.", "film.", "inside."};
 
     /** Something she says. @param key of the sound, or "" without a voice @param seconds that it takes, which may not be known yet */
     record Clip(String key, String text, CompletableFuture<Double> seconds) {
@@ -120,6 +120,11 @@ public class Narrator {
 
     static String shown(double number) {
         return number >= 10 || number == Math.rint(number) ? String.format(Locale.ENGLISH, "%,d", Math.round(number)) : String.format(Locale.ROOT, "%.1f", number);
+    }
+
+    /** 2nd, 3rd, 11th. */
+    static String nth(long n) {
+        return n + (n / 10 % 10 == 1 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
     }
 
     /** The words of a number, as in speech.txt. */

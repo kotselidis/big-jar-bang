@@ -45,3 +45,19 @@ million.work|A virtual thread is so light that one program can have a million of
 million.begin|Here they come. Every comet is one thread, and it flies from its beginning to its end.
 million.sleep|Now all of them have begun. They sleep for a moment, and then each one wakes up, and ends.
 million.end|A million threads, and it took {n} seconds to start them. With ordinary threads, most computers would give up long before that.
+inside.here|You are inside a program that was already running. It has {n} classes, and every star is one of them.
+inside.work|All of this was there before we came. The blue and golden stars are its machine code, because it has worked for a while.
+inside.live|From now on, whatever lights up is happening inside that program, at this very moment. Go and use it, and watch the sky.
+pause.work|Now we wait for the garbage collector. As soon as it stops the program, you see it slowly.
+pause.stop|Now. Every Java thread stands still, while the collector does its work.
+pause.go|And the program goes on. It stood still for {n} milliseconds.
+pause.none|For half a minute, there was no pause at all. This program does not make much garbage right now.
+film.birth|This is a Java virtual machine, in the first milliseconds of its life. Every star is a class.
+film.gold|And this is one small method. It gets hot, turns blue, and then gold: the best machine code that this JVM can make.
+film.bet|One surprising number, and the machine code is thrown away. A moment later, a new one takes its place.
+film.fill|New objects fill the heap.
+film.stop|And time stands still, while the collector saves what is still needed.
+film.million|Here come a million threads.
+film.tornado|TornadoVM carries the same method to the graphics processor.
+film.gpu|Over there, four million threads share a billion calls.
+film.end|All of this really happened, and all of it was Java.

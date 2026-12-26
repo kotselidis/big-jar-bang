@@ -121,7 +121,7 @@ final class Reader {
     }
 
     /** a.B.c, as one part of the JVM writes it, to a.B::c, as the other one does. */
-    private static String method(String name) {
+    static String method(String name) {
         int dot = name.lastIndexOf('.');
         return name.substring(0, dot) + "::" + name.substring(dot + 1);
     }

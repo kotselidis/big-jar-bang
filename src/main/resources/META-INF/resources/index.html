@@ -28,7 +28,9 @@
     <div class="go"><button id="run" class="main">Run <kbd></kbd></button></div>
   <div class="go" id="tours" role="group" aria-labelledby="listen"><span id="listen">Or let a narrator show you</span>
     <button data-tour="1">One core</button><button data-tour="2">All cores</button><button data-tour="3">The GPU</button></div>
-  <button id="pick" class="link">Or throw a jar into the sky</button>
+  <div id="others"><button id="shoot" class="link">Make a short film of it</button>
+  <button id="pick" class="link">Throw a jar into the sky</button>
+  <button id="visit" class="link">Look into a program that already runs</button></div>
   </div>
   <div id="jar" hidden>
     <h2 id="jarname"></h2>
@@ -38,6 +40,17 @@
     <p class="quiet" id="care"></p>
     <pre id="output" hidden></pre>
     <button id="back" class="link">Back to the method</button>
+  </div>
+  <div id="programs" hidden>
+    <h2>Java programs on this computer</h2>
+    <ul id="list"></ul>
+    <p class="quiet">The JVM of the program writes its log for you while you look. Nothing is loaded into it, and it is not restarted. To list its classes, it stands still once: about a millisecond for a small program, a tenth of a second for one with 25,000 classes. You will see how long it was.</p>
+    <div class="links"><button id="refresh" class="link">Look again</button> <button id="home" class="link">Back to the method</button></div>
+  </div>
+  <div id="guest" hidden>
+    <h2 id="host"></h2>
+    <p class="quiet">Use the program, and watch what lights up. Its JVM writes a log for you until you leave.</p>
+    <div class="go"><button id="leave" class="main">Leave it alone</button></div>
   </div>
   <p id="said" role="status"></p>
   <input type="file" id="file" accept=".jar" hidden>
@@ -49,11 +62,13 @@
     <button data-moment="m">Use all cores</button>
     <button data-moment="t">Start a million threads</button>
     <button data-moment="c">Send it to the GPU</button>
+    <button data-moment="p" hidden>Catch the next pause</button>
   </div>
   <div id="more">
     <button id="edit" aria-pressed="false">Method</button>
     <button id="voice" aria-pressed="true">Voice on</button>
     <button id="music" aria-pressed="true">Music on</button>
+    <button id="film">Film</button>
     <button id="again">Beginning</button>
     <button id="skip">Skip to now</button>
   </div>
@@ -72,6 +87,13 @@
   <p class="quiet">What the JVM wrote about it, word for word:</p>
   <pre id="lines"></pre>
 </aside>
+<p id="rec" role="status" hidden></p>
+<section id="cinema" hidden aria-label="Your film">
+  <button class="close" id="leavefilm" aria-label="Close">×</button>
+  <h2>Your film</h2>
+  <video id="reel" controls playsinline></video>
+  <div class="go"><a id="save" class="button main" download>Save the film</a><span id="size" class="quiet"></span></div>
+</section>
 <div id="catch" hidden><p>Let it go. The universe catches it.</p></div>
 <aside id="tech" aria-label="What runs here">
   <p id="cpu"><b></b> <span></span></p>
