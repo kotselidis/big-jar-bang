@@ -17,6 +17,7 @@
 //SOURCES src/main/java/demo/bigjarbang/Living.java
 //SOURCES src/main/java/demo/bigjarbang/Machine.java
 //SOURCES src/main/java/demo/bigjarbang/Main.java
+//SOURCES src/main/java/demo/bigjarbang/Music.java
 //SOURCES src/main/java/demo/bigjarbang/Narrator.java
 //SOURCES src/main/java/demo/bigjarbang/Reader.java
 //SOURCES src/main/java/demo/bigjarbang/Sky.java
@@ -36,4 +37,4 @@
 //FILES story/speech.txt=src/main/resources/story/speech.txt
 //FILES application.properties=src/main/resources/application.properties
 //COMPILE_OPTIONS -parameters
-//RUNTIME_OPTIONS --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED
+//RUNTIME_OPTIONS --add-modules jdk.incubator.vector --enable-native-access=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/jdk.internal.misc=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED

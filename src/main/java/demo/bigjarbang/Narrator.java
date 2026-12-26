@@ -42,7 +42,7 @@ public class Narrator {
     private static final Logger LOG = Logger.getLogger("BigJarBang");
     private static final String FROM = "https://huggingface.co/simonfxr/kokoro.cpp-GGUF/resolve/c64650d0950e0b718b6eeb2f18620e25daf5c90b/";
     private static final double SPEED = 0.9; // calm
-    private static final String[] NAMES = {"", "one.", "all.", "gpu."};
+    private static final String[] NAMES = {"", "one.", "all.", "gpu.", "bet.", "garbage.", "million.", "all.", "gpu."};
 
     /** Something she says. @param key of the sound, or "" without a voice @param seconds that it takes, which may not be known yet */
     record Clip(String key, String text, CompletableFuture<Double> seconds) {
@@ -119,7 +119,7 @@ public class Narrator {
     }
 
     static String shown(double number) {
-        return number >= 10 ? String.format(Locale.ENGLISH, "%,d", Math.round(number)) : String.format(Locale.ROOT, "%.1f", number);
+        return number >= 10 || number == Math.rint(number) ? String.format(Locale.ENGLISH, "%,d", Math.round(number)) : String.format(Locale.ROOT, "%.1f", number);
     }
 
     /** The words of a number, as in speech.txt. */
@@ -182,7 +182,7 @@ public class Narrator {
         }, thread));
     }
 
-    /** Everything of a story that can be said before something is measured. @param tour 1, 2 or 3 @param news how far it is */
+    /** Everything of a story that can be said before something is measured. @param tour a story, or a moment as Story.moment numbers it @param news how far it is */
     void prepare(int tour, Consumer<String> news) throws IOException {
         try {
             thread.submit(() -> {

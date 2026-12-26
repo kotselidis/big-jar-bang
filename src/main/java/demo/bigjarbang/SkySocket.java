@@ -74,7 +74,8 @@ public class SkySocket {
         } else if (wish.skip != null) {
             universe.skip();
         } else if (wish.moment != null && wish.moment.length() == 1) {
-            universe.ask(wish.moment.charAt(0));
+            char moment = wish.moment.charAt(0);
+            Thread.ofVirtual().start(() -> tell(moment, Boolean.TRUE.equals(wish.voice), from));
         } else if (wish.close != null) {
             universe.close();
         } else if (wish.pick != null && wish.pick.length == 2) {
@@ -89,27 +90,14 @@ public class SkySocket {
         try {
             int tour = wish.tour == null ? 0 : Math.clamp(wish.tour, 0, 3);
             boolean voice = Boolean.TRUE.equals(wish.voice) && tour > 0;
-            String silent = null;
-            if (voice) { // before the JVM starts, because the CPU must be quiet then
-                try {
-                    narrator.prepare(tour, text -> {
-                        if (turns.get() == turn) {
-                            send(from, new News(true, "", null, false, null, false, null, text));
-                        }
-                    });
-                } catch (java.io.IOException e) {
-                    LOG.warn(e.getMessage());
-                    silent = e.getMessage() + ". You can read what she says.";
-                    voice = false;
-                }
-            }
+            String silent = voice ? prepare(tour, turn, from) : null;
             if (turns.get() != turn) {
                 return; // somebody did not want to wait
             }
             if (wish.jar != null) {
                 universe.open(wish.jar.equals("run"), wish.arguments);
             } else {
-                universe.run(wish.run, tour, voice);
+                universe.run(wish.run, tour, voice && silent == null);
             }
             send(from, new News(true, "", null, true, null, false, null, silent));
         } catch (Yours.Broken e) {
@@ -117,6 +105,33 @@ public class SkySocket {
         } catch (Exception e) {
             LOG.error("The JVM did not start", e);
             send(from, news(null, false, "The JVM did not start: " + e.getMessage()));
+        }
+    }
+
+    private void tell(char moment, boolean voice, WebSocketConnection from) {
+        int tour = Story.moment(moment);
+        if (tour > 0) {
+            int turn = turns.incrementAndGet();
+            String silent = voice ? prepare(tour, turn, from) : null;
+            if (turns.get() == turn) {
+                universe.ask(moment, voice && silent == null);
+                send(from, new News(true, "", null, false, null, false, null, silent == null ? "" : silent));
+            }
+        }
+    }
+
+    /** Before something is measured, because the CPU must be quiet then. @return why there is no voice, or null */
+    private String prepare(int tour, int turn, WebSocketConnection from) {
+        try {
+            narrator.prepare(tour, text -> {
+                if (turns.get() == turn) {
+                    send(from, new News(true, "", null, false, null, false, null, text));
+                }
+            });
+            return null;
+        } catch (java.io.IOException e) {
+            LOG.warn(e.getMessage());
+            return e.getMessage() + ". You can read what she says.";
         }
     }
 

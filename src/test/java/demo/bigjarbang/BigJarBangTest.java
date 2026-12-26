@@ -43,6 +43,11 @@ class BigJarBangTest {
                 assertNotNull(living.first(Event.Kind.PART, part, 0, 0), part);
             }
             assertNotNull(wait(5, () -> living.said("mark", 0)));
+            var machine = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+            assertEquals("G1", living.collector());
+            assertTrue(living.megabytes("Heap Initial Capacity") <= living.megabytes("Heap Max Capacity") && living.megabytes("Heap Region Size") > 0);
+            assertEquals(Long.parseLong(machine.getVMOption("MaxHeapSize").getValue()) >> 20, living.megabytes("Heap Max Capacity"), "it chooses for itself, as this JVM did");
+            assertEquals(4, living.setup().size());
 
             living.ask('s');
             var surprise = wait(5, () -> living.said("surprise", 0));
@@ -106,9 +111,43 @@ class BigJarBangTest {
     void aStoryIsToldToItsEnd(int tour) throws Exception {
         var last = new Story[1];
         var said = play(tour, last);
-        assertEquals(tour == 1 ? 12 : tour == 2 ? 5 : 9, said.size(), String.join("\n", said));
+        assertEquals(tour == 1 ? 13 : tour == 2 ? 6 : 10, said.size(), String.join("\n", said));
         assertNotNull(last[0].result());
         assertTrue(said.getLast().matches(tour == 1 ? "A billion calls, in [\\d,.]+ .*" : tour == 2 ? "All cores together were [\\d.,]+ times .*" : "(The graphics|This time).*"), said.getLast());
+    }
+
+    /** Every button at the bottom has something to say, also when it is pressed again. */
+    @Test
+    void everyMomentIsNarrated() throws Exception {
+        try (var living = new Living(Yours.FIRST)) {
+            var story = new Story(living, new Sky(), new Narrator(), 0, false);
+            double now = 0;
+            for (String moment : List.of("s 5 This is called deopt", "s 2 This time, no bet", "g 5 The program made", "t 4 A million threads", "m 4 All cores together", "c 8 (The graphics|This time)", "c 5 (The graphics|This time)")) {
+                char wish = moment.charAt(0);
+                long end = System.nanoTime() + 60_000_000_000L;
+                while (!story.free() && System.nanoTime() < end) {
+                    story.step(0.1, now += 0.1);
+                    Thread.sleep(2);
+                }
+                story.tell(wish, false);
+                assertTrue(story.tour() > 3, moment);
+                var said = new java.util.ArrayList<String>();
+                while (story.tour() > 0 && System.nanoTime() < end) {
+                    story.step(0.1, now += 0.1);
+                    if (story.waits() && living.said("rested", story.asked()) == null && "mc".indexOf(wish) >= 0) {
+                        living.ask('k');
+                    }
+                    var clip = story.clip();
+                    if (clip != null && (said.isEmpty() || !said.getLast().equals(clip.text()))) {
+                        said.add(clip.text());
+                    }
+                    Thread.sleep(2);
+                }
+                assertEquals(Integer.parseInt(moment.substring(2, 3)), said.size(), moment + ": " + String.join("\n", said));
+                assertTrue(said.getLast().matches(moment.substring(4) + ".*"), said.getLast());
+                assertNotNull(story.result(), moment);
+            }
+        }
     }
 
     @Test

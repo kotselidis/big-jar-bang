@@ -37,6 +37,7 @@ final class Living implements AutoCloseable {
     private volatile boolean open = true;
     private volatile String lastWords = "";
     private MemorySegment threads;
+    private volatile List<String[]> setup;
 
     /** Compiles the method and starts the JVM. */
     Living(String text) throws Yours.Broken, IOException {
@@ -71,8 +72,7 @@ final class Living implements AutoCloseable {
             var what = program.in(folder);
             var log = folder.resolve("jvm.log");
             var out = folder.resolve("said.txt");
-            var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-XX:+UseG1GC", "-Xms128m", "-Xmx2g", "-XX:G1HeapRegionSize=1m",
-                    "-Xlog:disable", "-Xlog:" + Reader.LOG + ":file=" + log.getFileName() + ":uptimenanos,tags:filecount=0", "-Dtornado.device.memory=1GB"));
+            var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xlog:disable", "-Xlog:" + Reader.LOG + ":file=" + log.getFileName() + ":uptimenanos,tags:filecount=0", "-Dtornado.device.memory=1GB"));
             if (System.getProperty("tornado.metal.priority") != null) {
                 command.add("-Dtornado.metal.priority=" + System.getProperty("tornado.metal.priority"));
             }
@@ -135,6 +135,64 @@ final class Living implements AutoCloseable {
                 mark = event.at();
             }
         }
+    }
+
+    /** What the JVM wrote about one of its settings, or "". */
+    String setting(String name) {
+        synchronized (events) {
+            for (var event : events.subList(0, Math.min(events.size(), 2000))) { // they are among its first words
+                if (event.kind() == Event.Kind.SETTING && event.name().startsWith(name + ": ")) {
+                    return event.name().substring(name.length() + 2);
+                }
+            }
+            return "";
+        }
+    }
+
+    /** The garbage collector, such as G1, or "". */
+    String collector() {
+        synchronized (events) {
+            return events.stream().limit(2000).filter(e -> e.kind() == Event.Kind.PART && e.name().equals(Sky.HEAP)).findFirst().map(e -> e.line().substring(e.line().indexOf("Using ") + 6)).orElse("");
+        }
+    }
+
+    /** Megabytes of a setting such as 768M or 12G, or 0. */
+    int megabytes(String name) {
+        String size = setting(name);
+        if (!size.matches("\\d+[MGT]")) {
+            return 0;
+        }
+        return Integer.parseInt(size.substring(0, size.length() - 1)) * switch (size.charAt(size.length() - 1)) {
+            case 'G' -> 1 << 10;
+            case 'T' -> 1 << 20;
+            default -> 1;
+        };
+    }
+
+    /** What this JVM runs with, for the page. Nobody chose it but the JVM itself, unless the environment has options for it. */
+    List<String[]> setup() {
+        if (setup != null) {
+            return setup;
+        }
+        var rows = new ArrayList<String[]>();
+        if (collector().isEmpty() || megabytes("Heap Max Capacity") == 0) {
+            return rows;
+        }
+        String workers = setting("Parallel Workers");
+        rows.add(new String[] {"Collector", collector() + (workers.isEmpty() ? "" : ", up to " + workers + " threads")});
+        rows.add(new String[] {"Heap", size(megabytes("Heap Initial Capacity")) + ", may grow to " + size(megabytes("Heap Max Capacity"))});
+        if (!setting("Heap Region Size").isEmpty()) {
+            rows.add(new String[] {"Heap regions", size(megabytes("Heap Region Size")) + " each"});
+        }
+        rows.add(new String[] {"Version", setting("Version").replaceAll(" \\(.*", "")});
+        if (!workers.isEmpty()) { // among the last of these lines
+            setup = rows;
+        }
+        return rows;
+    }
+
+    static String size(int megabytes) {
+        return megabytes >= 1024 && megabytes % 1024 == 0 ? megabytes / 1024 + " GB" : megabytes + " MB";
     }
 
     private void word(String line) {

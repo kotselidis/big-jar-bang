@@ -27,7 +27,7 @@ jbang bigjarbang@kotselidis/big-jar-bang
 
 When it is ready, the terminal says so: open http://localhost:8150. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
-The narrator's voice is a download of 164 MB, when you start a story for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare each story, but only once.
+The narrator's voice is a download of 164 MB, when she speaks for the first time. It is kept in `~/.cache/big-jar-bang`. She also needs up to a minute to prepare what she says, but only once.
 
 In a clone of this repository, `./run.sh` builds with Maven instead, and runs the tests. `PORT` changes the port, and `GPU_MEMORY` how much GPU memory the picture may use at most (2GB).
 
@@ -35,13 +35,20 @@ In a clone of this repository, `./run.sh` builds with Maven instead, and runs th
 
 - **Run** your own method. It takes a `float` and returns one. Arithmetic, `if`, and `sqrt`, `sin`, `cos`, `exp`, `abs`, `min` and `max` work.
 - **Listen to a story**: one core, all cores, or the GPU. A narrator explains what happens while you watch. There are subtitles, and you can turn the voice off.
+
+The buttons at the bottom make something happen in the JVM that is running, and the narrator tells you what you see:
+
 - **Send a surprising number**: C2 made a bet about your method, and loses it. This is called deoptimization.
 - **Make garbage**: several gigabytes of it, and see what the collector keeps and how long everybody has to wait.
 - **Use all cores**, **start a million threads**, or **send it to the GPU**, and compare the times.
+
+And there is more:
+
 - **Throw a jar** anywhere on the page. *Look inside* loads its classes and runs none of its code. *Run it* starts its main class, and you see which classes it really needs.
 - **Look around**: drag to turn, scroll to come closer, and click a star or a part of the JVM to read what the JVM itself wrote about it. You can move the box with your method, or close it.
+- **Music**: a soft piece of three minutes, added up by the GPU. It steps back while the narrator speaks, and you can turn it off.
 
-At the top right are the load of your CPU and GPU, and what each technology does here.
+At the top right are the load of your CPU and GPU, and what each technology does here. On the left is what the JVM that you watch runs with: its garbage collector, how large its heap is and may become, and its version. It chooses all of this by itself, as any JVM on your computer does. To see it with other settings, start the demo with them in `JDK_JAVA_OPTIONS`, for example `-Xmx4g`. The heap can only be shown with G1.
 
 > [!WARNING]
 > *Run it* starts the program in the jar on your computer, with your rights and without a sandbox. Do that only with a jar that you trust.
@@ -56,7 +63,7 @@ The page can only be opened on your own computer, and your code and jars stay th
 | Coral star | A class out of your jar |
 | Blue star | Machine code from C1, the quick compiler |
 | Gold star | Machine code from C2, the compiler that takes more care |
-| Cloud below | The heap, with a place for every megabyte: green for new objects, pink for survivors, purple for old ones |
+| Cloud below | The heap, with a place for every part of it: green for new objects, pink for survivors, purple for old ones |
 | Everything turns to ice | A pause: all Java threads stand still |
 | Comet | One virtual thread, from its beginning to its end |
 | Spark around your method | A part of the work that a thread has finished: 11 million calls |
@@ -70,7 +77,7 @@ The page can only be opened on your own computer, and your code and jars stay th
 | **Drawn by us** | Where things are, their colors, and the way that they fly from one place to the next. |
 | **Left out** | There is room for 8,192 stars. A bigger jar loads all its classes, but not each one gets a star, and the page tells you so. |
 
-Writing the log makes that JVM a little slower than usual.
+The JVM gets no options for its memory or its compilers, only for its log, and the size of TornadoVM's memory on the GPU. Writing the log makes it a little slower than usual.
 
 ## The times
 
@@ -78,18 +85,18 @@ On an Apple M4 Pro with 12 CPU cores and 16 GPU cores, for 1,073,741,824 calls o
 
 | | Time |
 |---|---|
-| One thread | 962 ms |
-| 12 threads | 122 ms |
+| One thread | 617 ms |
+| 12 threads | 83.2 ms |
 
 And in the GPU's comparison, which is a separate measurement with its own loop:
 
 | | Time |
 |---|---|
-| All 12 CPU cores | 149 ms |
-| GPU, first time, with compiling | 498 ms |
-| GPU, after that, with copying the numbers there and back | 8.3 ms |
+| All 12 CPU cores | 66.2 ms |
+| GPU, first time, with compiling | 221 ms |
+| GPU, after that, with copying the numbers there and back | 5.4 ms |
 
-These are from one run each, while other programs were busy too. In other runs, all cores were between 6.4 and 9.6 times as fast as one. The picture stands still while the other JVM measures, so that it does not get in the way. The CPU runs plain Java, without the Vector API, which could make it faster. Another method will give other numbers: the GPU likes much arithmetic for each number.
+These are from one run each, while other programs were busy too. In other runs, all cores were between 6.4 and 9.6 times as fast as one, and the GPU between 10.7 and 18.1 times as fast as all cores. The picture stands still while the other JVM measures, so that it does not get in the way. The CPU runs plain Java, without the Vector API, which could make it faster. Another method will give other numbers: the GPU likes much arithmetic for each number.
 
 ## How it works
 
@@ -100,6 +107,7 @@ These are from one run each, while other programs were busy too. In other runs, 
 - [Yours.java](src/main/java/demo/bigjarbang/Yours.java): checks and compiles your method.
 - [Life.java](src/main/resources/living/Life.java), [Cores.java](src/main/resources/living/Cores.java), [Far.java](src/main/resources/living/Far.java) and [Unfold.java](src/main/resources/living/Unfold.java): what runs in the second JVM. Far has the kernel that calls your method on the GPU.
 - [Narrator.java](src/main/java/demo/bigjarbang/Narrator.java): the voice, made on the CPU by [jinfer](https://github.com/qxoticai/qxotic). Her lines are in [lines.txt](src/main/resources/story/lines.txt), and how they sound in `speech.txt`. After a change, run `scripts/speak.py`.
+- [Music.java](src/main/java/demo/bigjarbang/Music.java): the music.
 
 ## Credits
 

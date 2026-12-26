@@ -42,8 +42,8 @@ public class Universe {
     public record Label(double x, double y, String text, String about, String kind) {
     }
 
-    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" */
-    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output) {
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" @param setup what the watched JVM runs with */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output, List<String[]> setup) {
     }
 
     /** @param lines what the JVM wrote about it, word for word */
@@ -55,6 +55,8 @@ public class Universe {
 
     @Inject
     Narrator narrator;
+    @Inject
+    Music music;
     @ConfigProperty(name = "quarkus.http.port")
     int port;
 
@@ -96,6 +98,7 @@ public class Universe {
                 crowded.execute();
                 draw(new Look(0, 0, 1, 0), 0);
                 ready = true;
+                music.make(this::borrow);
                 machine.watch();
                 LOG.infof("Ready in %.1f s", (System.nanoTime() - begin) / 1e9);
                 System.out.printf("%nOpen http://localhost:%d in your browser%n%n", port);
@@ -104,6 +107,15 @@ public class Universe {
                 LOG.error("The universe did not start", t);
             }
         });
+    }
+
+    /** Lets somebody else use the GPU, between two pictures. */
+    private void borrow(Runnable work) {
+        try {
+            gpu.submit(work).get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     boolean ready() {
@@ -188,12 +200,11 @@ public class Universe {
         });
     }
 
-    /** @param wish s for a surprising number, g for garbage, t for a million threads, m for all cores, c for the GPU */
-    void ask(char wish) {
+    /** @param wish s for a surprising number, g for garbage, t for a million threads, m for all cores, c for the GPU @param voice false to read only */
+    void ask(char wish, boolean voice) {
         gpu.submit(() -> {
-            if (story != null && story.tour() == 0 && "sgtmc".indexOf(wish) >= 0) {
-                story.ask(wish);
-                rested = false;
+            if (story != null) {
+                story.tell(wish, voice);
             }
         });
     }
@@ -252,6 +263,7 @@ public class Universe {
     private boolean rests() throws InterruptedException {
         if (living == null || !story.waits() || living.said("rest", story.asked()) == null || !living.alive()
                 || living.said("rested", story.asked()) != null) {
+            rested = false;
             return false;
         }
         if (!rested) {
@@ -309,8 +321,8 @@ public class Universe {
             star.depth = at[2];
         }
         var newest = sky.newest();
-        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of())
-                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output());
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of(), List.of())
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output(), living.setup());
     }
 
     /** Takes over what the million threads wrote down until now. */

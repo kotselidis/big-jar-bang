@@ -1,6 +1,7 @@
 # id | checksum of the text | how it sounds, one breath after the other; # is a number
 one.birth|8cdac76e|ðˌɪs ɪz ɐ ʤˈɑvə vˈɜɹʧəwəl məʃˈin, ɪn ɪts vˈɛɹi fˈɜɹst mˈɪləsˌɛkəndz. wˌi sˈi ɪt ɪn slˈO mˈOʃən.
 one.parts|ce3e2490|ˌɪt bˈɪldz ɪtsˈɛlf, pˈɑɹt bI pˈɑɹt. ðə kˈOd kˈæʃ ɪz fɔɹ məʃˈin kˈOd, ænd ðə hˈip ɪz fɔɹ ˈɑbʤəkts.
+jvm.heap|57100495|ðˌɪs ʤˈA vˈi ˈɛm jˈuzᵻz ʤˈi wˈʌn æz ɪts ɡˈɑɹbɪʤ kəlˈɛktəɹ, ænd ɪts hˈip mˈA ɡɹˈO tu # ɡˈɪɡəbˌIts.
 one.classes|7d22961f|nˈW ðə klˈæs lˈOdəɹ wˈAks ˌʌp. ˈɛvəɹi stˈɑɹ ɪz ɐ klˈæs, ænd ʤˈɑvə nˈidz hˈʌndɹədz ʌv ðˌɛm bəfˈɔɹ jʊɹ kˈOd kæn stˈɑɹt.
 one.compilers|ea6a6297|ði ɪntˈɜɹpɹəTəɹ ænd ðə θɹˈɛdz tˈAk ðɛɹ plˈAsᵻz. ˌænd hˈɪɹ ɑɹ tˈu kəmpˈIləɹz, wˌɪʧ wˈAt fɔɹ sˈʌmθˌɪŋ tə dˈu.
 one.method|82a2135e|ðˌɪs ɪz jʊɹ mˈɛθəd. ði ɪntˈɜɹpɹəTəɹ ɹˈʌnz ɪt, stˈɛp bI stˈɛp. ðˈæt ɪz slˈO, bˌʌt ɪt kæn bəɡˈɪn æt wˈʌns.
@@ -28,6 +29,22 @@ gpu.back|437a5c69|ˌænd ðə ɹəzˈʌlts kˈʌm hˈOm.
 gpu.faster|72ccb8a1|ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ wʌz # tˈImz æz fˈæst æz ˈɔl ðə kˈɔɹz təɡˈɛðəɹ. ˌænd ˈɔl ðæt ju ɹˈOt wʌz ʤˈɑvə.
 gpu.slower|6e6778aa|ðˌɪs tˈIm, ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ wʌz slˈOəɹ. ˌɪt lˈIks mˈɔɹ wˈɜɹk fɔɹ ˈɛvəɹi nˈʌmbəɹ ðən jʊɹ mˈɛθəd hˈæz.
 gpu.failed|6a549edc|tɔɹnˈAdO vˈi ˈɛm kʊd nˌɑt ɹˈʌn ɪt ˌɔn ɐ ɡɹˈæfɪks pɹˈɑsˌɛsəɹ hˈɪɹ. bˌʌt ðə ɹˈɛst ʌv ðɪs jˈunəvəɹs wˈɜɹks wɪðˈWt wˈʌn.
+bet.work|716c3626|wˌɛn sˈi tˈu kəmpˈIlz ɐ mˈɛθəd, ɪt mˌAks bˈɛts. ɐ pˈæθ ðæt nˈO nˈʌmbəɹ ˈɛvəɹ tˈʊk, ɪt sˈɪmpli lˈivz ˈWt. nˈW wi sˈɛnd ɐ səɹpɹˈIz: ðə nˈʌmbəɹ wˈʌn θˈWzᵊnd.
+bet.lost|e7f8fcc1|ðə bˈɛt ɪz lˈɔst. ðə ɡˈOld məʃˈin kˈOd ɪz θɹˈOn əwˈA, ænd ði ɪntˈɜɹpɹəTəɹ tˈAks ˈOvəɹ əɡˈɛn.
+bet.blue|7e2963c2|sˈi wˈʌn ɪz kwˈɪk tə hˈɛlp, ænd jʊɹ mˈɛθəd tˈɜɹnz blˈu. mˈinhwˌIl, sˈi tˈu lˈɜɹnz əbˈWt ðə nˈu pˈæθ.
+bet.gold|84e86961|ɡˈOld əɡˈɛn, # mˈɪləsˌɛkəndz ˈæftəɹ ðə bˈɛt wʌz lˈɔst. ˌænd ðɪs tˈIm, sˈi tˈu nˈOz ðə nˈu pˈæθ tˈu.
+bet.end|92eafeb2|ðˌɪs ɪz kˈɔld dˈi ˌɑptəməzˈAʃən, ænd ɪt ɪz kwˈIt nˈɔɹmᵊl. bˈɛts mˌAk kˈOd fˈæst, ænd ɐ lˈɔst bˈɛt kˈɔsts vˈɛɹi lˈɪTᵊl.
+bet.none|40d5ec18|ðˌɪs tˈIm, nˈO bˈɛt wʌz lˈɔst. ˈiðəɹ jʊɹ mˈɛθəd hæz ˈOnli wˈʌn pˈæθ, ɔɹ sˈi tˈu nˈOz ˈɔl ʌv ðˌɛm ˌɔlɹˈɛdi.
+garbage.work|ef2c1667|nˈW ðə pɹˈOɡɹˌæm mˌAks ɡˈɑɹbɪʤ, æz fˈæst æz ɪt kˈæn. ˌɪt kɹiˈAts smˈɔl əɹˈAz, ænd fəɹɡˈɛts nˈɪɹli ˈɔl ʌv ðˌɛm.
+garbage.fill|d15c9bbc|nˈu ˈɑbʤəkts ɑɹ ɡɹˈin, ænd ðA fˈɪl ðə hˈip, wˈʌn ɹˈiʤᵊn ˈæftəɹ ði ˈʌðəɹ.
+garbage.stop|79208dd3|nˈW tˈIm stˈɑps. ˈɛvəɹi ʤˈɑvə θɹˈɛd stˈændz stˈɪl, wˌIl ðə kəlˈɛktəɹ mˈuvz wˌʌt ɪz stˈɪl nˈidᵻd tə ɐ sˈAf plˈAs.
+garbage.go|82a1de1c|tˈIm ɡˈOz ˌɔn. ðˈæt pˈɔz tˈʊk # mˈɪləsˌɛkəndz, ænd ɪt wʌz ðə lˈɔŋɡᵻst wˈʌn.
+garbage.end|4907f709|ðə pɹˈOɡɹˌæm mˌAd # ɡˈɪɡəbˌIts ʌv ɡˈɑɹbɪʤ. bˌʌt wˌʌt tˈAks tˈIm ɪz nˌɑt ðə ɡˈɑɹbɪʤ. ˌɪt ɪz mˈuvɪŋ wˌʌt səɹvˈIvz.
+garbage.none|fa225962|ðˌɪs tˈIm, ðə hˈip wʌz lˈɑɹʤ ɪnˈʌf. sˌO ðɛɹ wʌz nˈʌθɪŋ tə kəlˈɛkt.
+million.work|bf4030c7|ɐ vˈɜɹʧəwəl θɹˈɛd ɪz sˌO lˈIt ðæt wˈʌn pɹˈOɡɹˌæm kæn hæv ɐ mˈɪljᵊn ʌv ðˌɛm. lˈɛt ˌʌs stˈɑɹt ðˌɛm ˈɔl.
+million.begin|e6be1dbe|hˈɪɹ ðA kˈʌm. ˈɛvəɹi kˈɑmət ɪz wˈʌn θɹˈɛd, ænd ɪt flˈIz fɹʌm ɪts bəɡˈɪnɪŋ tʊ ɪts ˈɛnd.
+million.sleep|a0e4c4cb|nˈW ˈɔl ʌv ðˌɛm hæv bəɡˈʌn. ðˌA slˈip fɔɹ ɐ mˈOmᵊnt, ænd ðˈɛn ˈiʧ wˈʌn wˈAks ˌʌp, ænd ˈɛndz.
+million.end|c721227d|ɐ mˈɪljᵊn θɹˈɛdz, ænd ɪt tˈʊk # sˈɛkəndz tə stˈɑɹt ðˌɛm. wˌɪð ˈɔɹdᵊnˌɛɹi θɹˈɛdz, mˈOst kəmpjˈuTəɹz wʊd ɡˈɪv ˌʌp lˈɔŋ bəfˈɔɹ ðˈæt.
 =zero|0|zˈɪɹO
 =one|0|wˈʌn
 =two|0|tˈu

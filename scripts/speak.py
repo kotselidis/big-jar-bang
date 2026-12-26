@@ -9,7 +9,7 @@ from pathlib import Path
 from misaki import en
 
 STORY = Path(__file__).parent.parent / "src/main/resources/story"
-SPELLED = {"C1": "C one", "C2": "C two", "TornadoVM": "Tornado V M", "JVM": "J V M", "bytecode": "byte code"}
+SPELLED = {"C1": "C one", "C2": "C two", "G1": "G one", "TornadoVM": "Tornado V M", "JVM": "J V M", "bytecode": "byte code", "deoptimization": "D optimization"}
 NUMBERS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen "
            "twenty thirty forty fifty sixty seventy eighty ninety hundred thousand point").split()
 

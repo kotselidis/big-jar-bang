@@ -1,6 +1,7 @@
 # What the narrator says. {n} is a number that was measured a moment ago. After a change, run scripts/speak.py
 one.birth|This is a Java virtual machine, in its very first milliseconds. We see it in slow motion.
 one.parts|It builds itself, part by part. The code cache is for machine code, and the heap is for objects.
+jvm.heap|This JVM uses G1 as its garbage collector, and its heap may grow to {n} gigabytes.
 one.classes|Now the class loader wakes up. Every star is a class, and Java needs hundreds of them before your code can start.
 one.compilers|The interpreter and the threads take their places. And here are two compilers, which wait for something to do.
 one.method|This is your method. The interpreter runs it, step by step. That is slow, but it can begin at once.
@@ -28,3 +29,19 @@ gpu.back|And the results come home.
 gpu.faster|The graphics processor was {n} times as fast as all the cores together. And all that you wrote was Java.
 gpu.slower|This time, the graphics processor was slower. It likes more work for every number than your method has.
 gpu.failed|TornadoVM could not run it on a graphics processor here. But the rest of this universe works without one.
+bet.work|When C2 compiles a method, it makes bets. A path that no number ever took, it simply leaves out. Now we send a surprise: the number one thousand.
+bet.lost|The bet is lost. The gold machine code is thrown away, and the interpreter takes over again.
+bet.blue|C1 is quick to help, and your method turns blue. Meanwhile, C2 learns about the new path.
+bet.gold|Gold again, {n} milliseconds after the bet was lost. And this time, C2 knows the new path too.
+bet.end|This is called deoptimization, and it is quite normal. Bets make code fast, and a lost bet costs very little.
+bet.none|This time, no bet was lost. Either your method has only one path, or C2 knows all of them already.
+garbage.work|Now the program makes garbage, as fast as it can. It creates small arrays, and forgets nearly all of them.
+garbage.fill|New objects are green, and they fill the heap, one region after the other.
+garbage.stop|Now time stops. Every Java thread stands still, while the collector moves what is still needed to a safe place.
+garbage.go|Time goes on. That pause took {n} milliseconds, and it was the longest one.
+garbage.end|The program made {n} gigabytes of garbage. But what takes time is not the garbage. It is moving what survives.
+garbage.none|This time, the heap was large enough. So there was nothing to collect.
+million.work|A virtual thread is so light that one program can have a million of them. Let us start them all.
+million.begin|Here they come. Every comet is one thread, and it flies from its beginning to its end.
+million.sleep|Now all of them have begun. They sleep for a moment, and then each one wakes up, and ends.
+million.end|A million threads, and it took {n} seconds to start them. With ordinary threads, most computers would give up long before that.

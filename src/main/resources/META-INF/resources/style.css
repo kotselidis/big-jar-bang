@@ -63,10 +63,11 @@ body.still #clock, body.still #pace { color: #a9d4ff; }
 #tech p { position: relative; padding-bottom: 5px; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 10px; color: #c4cedb; } #tech b { color: #fff; font-variant-numeric: tabular-nums; order: 2; font-weight: 650; }
 #tech p::before, #tech p::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; border-radius: 2px; background: rgb(255 255 255 / .13); } #tech p::after { width: var(--busy, 0%); background: var(--gold); transition: width .6s; } #gpu::after { background: #8ee63c !important; }
 #tech dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin-top: 6px; } #tech dt { color: #c4cedb; } #tech dd { margin: 0; text-align: right; }
-#legend { position: fixed; left: 32px; top: 148px; list-style: none; padding: 0; display: flex; flex-wrap: wrap; flex-direction: column; gap: 2px; font-size: 13px; color: var(--quiet); text-shadow: 0 1px 4px #000; pointer-events: none; }
+#side { position: fixed; left: 32px; top: 148px; font-size: 13px; color: var(--quiet); text-shadow: 0 1px 4px #000; pointer-events: none; }
+#legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 #legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #c5cfde; }
 #legend i.class { width: 5px; height: 5px; vertical-align: 2px; } #legend i.grey { background: #8d8d97; } #legend i.blue { background: #4a9dff; } #legend i.gold { background: #ffbe55; } #legend i.eden { background: #35d3c0; } #legend i.surv { background: #ff5fae; } #legend i.old { background: #9a6bff; }
-@media (max-width: 1100px) { #legend { display: none; } }
+@media (max-width: 1100px) { #side { display: none; } }
 @media (max-width: 760px) { #clock { font-size: 38px; } #caption { font-size: 19px; } #panel, #ways, #time { left: 16px; } #panel { width: calc(100vw - 32px); } h1 { font-size: 34px; } .code { font-size: 15px; } }
 
 body.editing #sky { opacity: .3; } body.editing #names { visibility: hidden; }
@@ -81,3 +82,6 @@ body.editing #sky { opacity: .3; } body.editing #names { visibility: hidden; }
 #legend i.coral { background: #ff9a62; }
 #panel.box #mine { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } #panel.box .code { width: 100%; } #panel.box #mine .go { margin: 0; } #panel.box #listen, #panel.box kbd { display: none; } #panel.box #pick { margin: 2px 0 0; }
 @media (max-width: 1400px) { #ways button { font-size: 14px; padding-left: 11px; padding-right: 11px; } }
+#setup { margin: 8px 0 0 -8px; padding: 5px 8px; border-radius: 8px; background: rgb(5 8 14 / .72); color: var(--quiet); } #setup h2 { font-size: inherit; font-weight: 650; color: #fff; margin: 0; } #setup dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 2px 0 0; } #setup dt { color: #c4cedb; } #setup dd { margin: 0; }
+body.numbers #caption { left: 32px; right: 480px; width: auto; transform: none; } body.numbers.beside #caption { right: 862px; }
+@media (max-width: 1250px) { body.numbers #caption, body.numbers.beside #caption { right: 32px; bottom: auto; top: 130px; } }

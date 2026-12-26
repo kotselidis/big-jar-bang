@@ -26,7 +26,7 @@ final class Story {
     private static final View JAR = new View(-8.5, 0, 0, 37);
     private static final View OPENING = new View(-13.5, 0, 1.0, 21);
     private static final View METHOD = new View(6.4, 0, 0.9, 16.5);
-    private static final View HEAP = new View(-6.3, 0, -2.4, 12.5);
+    private static final View HEAP = new View(-0.6, 0, -2.0, 20);
     private static final View FLOCK = new View(0, 0, 0, 30);
     private static final View ACROSS = new View(10.3, 0, 0, 48);
     private static final View BRIDGE = new View(22.8, 0, 0, 22);
@@ -75,8 +75,8 @@ final class Story {
     private final List<Living.Said> runs = new ArrayList<>(); // on the GPU
 
     private final Narrator narrator;
-    private final boolean voice;
-    private int tour; // 1 for one core, 2 for all of them, 3 for the GPU, 0 for no story
+    private boolean voice;
+    private int tour; // 1 for one core, 2 for all of them, 3 for the GPU, more for a moment that somebody asked for, 0 for none
     private final Deque<Supplier<Narrator.Clip>> agenda = new ArrayDeque<>(); // what is left of the story; null asks for the moment
     private Narrator.Clip talk; // what she says while time goes by as usual
     private double talked;
@@ -114,6 +114,30 @@ final class Story {
         }
         this.sky = sky;
         sky.clear();
+    }
+
+    private static final String MOMENTS = "sgtmc";
+
+    /** The number of the story that is told about a moment, or 0. */
+    static int moment(char wish) {
+        return MOMENTS.indexOf(wish) < 0 ? 0 : 4 + MOMENTS.indexOf(wish);
+    }
+
+    /** Tells about a moment while it happens. */
+    void tell(char wish, boolean voice) {
+        if (!free() || tour != 0 || moment(wish) == 0) {
+            return;
+        }
+        this.voice = voice;
+        tour = moment(wish);
+        result = null;
+        plan(switch (wish) {
+            case 's' -> "bet.work";
+            case 'g' -> "garbage.work";
+            case 't' -> "million.work";
+            case 'm' -> "all.work";
+            default -> "gpu.work";
+        }, wish);
     }
 
     private void plan(String before, char wish) {
@@ -166,7 +190,8 @@ final class Story {
 
     /** What the narrator says now, or null. */
     Narrator.Clip clip() {
-        return scene != null && at >= scene.from ? scene.clip : scene == null ? talk : null;
+        var clip = scene != null && at >= scene.from ? scene.clip : scene == null ? talk : null;
+        return clip != null && clip.seconds().isDone() ? clip : null; // a number is spoken when its sound is ready
     }
 
     /** The run on the CPU that is on the screen, or null. */
@@ -181,7 +206,7 @@ final class Story {
     private void tell(double from, double to, View view, String... ids) {
         var clips = new ArrayList<Narrator.Clip>();
         for (String id : ids) {
-            clips.add(clip(id, 0));
+            clips.add(clip(id, id.equals("jvm.heap") ? living.megabytes("Heap Max Capacity") / 1024.0 : 0));
         }
         double seconds = clips.stream().mapToDouble(c -> c.lasts() + PAUSE).sum();
         double slower = round(seconds * 1e9 / Math.max(1, to - from));
@@ -191,6 +216,12 @@ final class Story {
             scenes.add(new Scene(begin, () -> end, slower, view, 0, clip::text, clip));
             begin = end;
         }
+    }
+
+    /** These lines, and one about what this JVM runs with. */
+    private String[] setup(String... ids) {
+        boolean known = living.collector().equals("G1") && living.megabytes("Heap Max Capacity") > 0;
+        return known ? java.util.stream.Stream.concat(java.util.Arrays.stream(ids), java.util.stream.Stream.of("jvm.heap")).toArray(String[]::new) : ids;
     }
 
     /** Time stands almost still while she speaks. */
@@ -210,6 +241,7 @@ final class Story {
             prepared = false;
             result = null;
             coming = null;
+            verdict = null;
             told = "";
             living.ask(wish);
         }
@@ -243,14 +275,14 @@ final class Story {
         begun = true;
         double end = gold == null ? yours.at() + 3e6 : gold.at();
         if (tour > 1) { // the short way
-            tell(at, end, ALL, tour == 2 ? "all.birth" : "gpu.birth");
+            tell(at, end, ALL, setup(tour == 2 ? "all.birth" : "gpu.birth"));
             return;
         }
         if (tour == 1) {
             var compilers = living.first(Event.Kind.PART, Sky.INTERPRETER, 0, object.at());
             var fast = living.first(Event.Kind.COMPILING, Sky.MINE, 0, yours.at());
             var blue = living.first(Event.Kind.INSTALLED, Sky.MINE, 0, yours.at());
-            tell(at, object.at(), ALL, "one.birth", "one.parts");
+            tell(at, object.at(), ALL, setup("one.birth", "one.parts"));
             if (compilers != null && compilers.at() < yours.at()) {
                 tell(object.at(), yours.at(), ALL, "one.classes", "one.compilers");
             } else {
@@ -328,7 +360,7 @@ final class Story {
         }
         return switch (latest.name) {
             case Sky.CODE -> "The code cache: machine code lives here.";
-            case Sky.HEAP -> "The heap: memory for Java objects. G1, the garbage collector, looks after it.";
+            case Sky.HEAP -> "The heap, for Java objects. " + (living.megabytes("Heap Max Capacity") == 0 ? "" : "It begins with " + Living.size(living.megabytes("Heap Initial Capacity")) + ", and may grow to " + Living.size(living.megabytes("Heap Max Capacity")) + ". ") + living.collector() + ", the garbage collector, looks after it.";
             case Sky.LOADER -> "The class loader. Every star is a class that Java needs before it can run your method.";
             case Sky.INTERPRETER -> "The interpreter: it runs methods that have no machine code yet.";
             case Sky.THREADS -> "Threads: they run the code.";
@@ -363,6 +395,7 @@ final class Story {
                 var lost = living.first(Event.Kind.DEOPTIMIZED, Sky.MINE, 0, said.at());
                 if (lost == null) {
                     if (living.now() > said.at() + 700_000_000L) {
+                        verdict = clip("bet.none", 0);
                         coming = new Result("No bet was lost", List.of(), "C2 makes a bet when a method has a branch that nobody ever took. Your method has none, or the bet was lost before. Run it again for a new JVM, with an if that small numbers never reach.");
                         prepared = true;
                     }
@@ -374,9 +407,16 @@ final class Story {
                     return;
                 }
                 double end = again == null ? lost.at() + 3e6 : again.at();
-                scenes.add(scene(lost.at() - (end - lost.at()) * 0.15, end, 12, METHOD, 3, () -> at < lost.at() ? "C2 never saw a number above 63. It made a bet that there is none. Here comes 1,000."
-                        : again != null && at >= again.at() ? "Gold again. This time C2 knows both ways." : blue != null && at >= blue.at() ? "C1 was quick, and C2 learns again."
-                        : "The bet is lost. The machine code is thrown away, and the interpreter takes over."));
+                boolean quick = blue != null && blue.at() < end;
+                double turn = quick ? blue.at() : end;
+                tell(lost.at() - (turn - lost.at()) * 0.15, turn, METHOD, "bet.lost");
+                if (quick) {
+                    tell(turn, end, METHOD, "bet.blue");
+                }
+                if (again != null) {
+                    tellAt(end, METHOD, clip("bet.gold", (end - lost.at()) / 1e6));
+                }
+                verdict = clip("bet.end", 0);
                 var rows = new ArrayList<String[]>();
                 rows.add(new String[] {"Why, in the JVM's words", lost.line().replaceAll(".*trap_bci=\\d+ (?:osr_bci=\\d+ )?(\\w+) .*", "$1")});
                 if (blue != null) {
@@ -397,7 +437,9 @@ final class Story {
                 var pauses = living.pauses(from.at()).stream().filter(p -> p.at() <= done.at() && p.name().startsWith("G1")).toList();
                 prepared = true;
                 if (pauses.isEmpty()) {
-                    coming = new Result("No collection was needed", List.of(), "");
+                    boolean known = living.collector().equals("G1");
+                    verdict = known ? clip("garbage.none", 0) : null;
+                    coming = new Result(known ? "No collection was needed" : "Only pauses of G1 can be shown, and this JVM uses " + living.collector(), List.of(), "");
                     return;
                 }
                 int most = 0; // the longest one is worth to be seen slowly
@@ -406,9 +448,10 @@ final class Story {
                 }
                 var first = pauses.get(most);
                 double stop = first.at() - first.size();
-                scenes.add(scene(most == 0 ? from.at() : pauses.get(most - 1).at(), stop, 7, HEAP, 0, () -> "Your program makes garbage. New objects fill the heap, one megabyte after the other."));
-                scenes.add(scene(stop, first.at(), 10, HEAP, 2, () -> at < first.at() ? "Time stops. Every Java thread stands still while the collector moves what is still needed."
-                        : String.format(Locale.ROOT, "Time goes on. That pause took %.1f milliseconds.", first.size() / 1e6)));
+                tell(most == 0 ? from.at() : pauses.get(most - 1).at(), stop, HEAP, "garbage.fill");
+                tell(stop, first.at(), HEAP, "garbage.stop");
+                tellAt(first.at(), HEAP, clip("garbage.go", first.size() / 1e6));
+                verdict = clip("garbage.end", done.number(0) / 1e9);
                 double longest = pauses.stream().mapToLong(Event::size).max().orElse(0) / 1e6;
                 double all = pauses.stream().mapToLong(Event::size).sum() / 1e6;
                 coming = new Result("Garbage", List.of(new String[] {"Made in 1.5 seconds", String.format(Locale.ROOT, "%.1f GB", done.number(0) / 1e9)},
@@ -422,8 +465,6 @@ final class Story {
                 }
                 prepared = true;
                 one = crew("one");
-                double slower = round(11e9 / (one.to - one.from));
-                String calls = "Every spark is eleven million calls of your method.";
                 double alone = (one.to - one.from) / 1e6;
                 if (wish == '1') {
                     tell(one.from, one.to, METHOD, "one.run", "one.alone");
@@ -433,17 +474,10 @@ final class Story {
                 }
                 all = crew("all");
                 double together = (all.to - all.from) / 1e6;
-                if (tour > 0) {
-                    var first = clip("all.one", 0);
-                    var ready = clip("all.ready", 0);
-                    double wait = first.lasts() + PAUSE;
-                    scenes.add(new Scene(one.from, () -> one.to, round(Math.max(11, wait) * 1e9 / (one.to - one.from)), METHOD, 0.5, first::text, first));
-                    slower = scenes.getLast().slower;
-                    tellAt(one.to + (all.from - one.to) * 0.7, METHOD, ready);
-                } else {
-                    scenes.add(new Scene(one.from, () -> one.to, slower, METHOD, 1, () -> "First, one thread alone. " + calls));
-                }
-                double same = slower;
+                var first = clip("all.one", 0);
+                scenes.add(new Scene(one.from, () -> one.to, round(Math.max(11, first.lasts() + PAUSE) * 1e9 / (one.to - one.from)), METHOD, 0.5, first::text, first));
+                double same = scenes.getLast().slower;
+                tellAt(one.to + (all.from - one.to) * 0.7, METHOD, clip("all.ready", 0));
                 scenes.add(new Scene(all.from - 0.4e9 / same, () -> all.to, same, METHOD, 3, () -> all.workers + " threads, one for every core, in the same slow motion."));
                 verdict = clip("all.end", alone / together);
                 coming = new Result("All cores were " + Narrator.shown(alone / together) + " times as fast", List.of(new String[] {"One thread", ms(alone)}, new String[] {all.workers + " threads, one for every core", ms(together)}),
@@ -457,11 +491,12 @@ final class Story {
                 }
                 prepared = true;
                 double from = flock.at();
-                scenes.add(scene(from, started.at(), 7, FLOCK, 0, () -> "A million virtual threads begin. Every comet is one of them."));
+                tell(from, started.at(), FLOCK, "million.begin");
+                var sleep = clip("million.sleep", 0);
                 scenes.add(new Scene(started.at(), () -> {
                     var done = living.said("threads-done", asked);
                     return done == null ? Double.MAX_VALUE : done.at();
-                }, 0.5, FLOCK, 0.5, () -> "All of them are there at the same time. They sleep, and then each one wakes up and ends."));
+                }, 0.5, FLOCK, 0.5, sleep::text, sleep));
                 coming = new Result("", List.of(), ""); // its numbers are known at the end
             }
             case 'c' -> {
@@ -477,6 +512,7 @@ final class Story {
                 if (from == null || measured == null) {
                     return;
                 }
+                boolean known = !runs.isEmpty(); // TornadoVM is there since the last time
                 runs.clear();
                 runs.addAll(living.allSaid("gpu-run", asked));
                 prepared = true;
@@ -490,27 +526,15 @@ final class Story {
                 double back = last.at() + last.number(0) - last.number(5);
                 double there = back - last.number(4);
                 verdict = cores >= warm ? clip("gpu.faster", cores / warm) : clip("gpu.slower", 0);
-                if (tour > 0) {
-                    double compiled = first.at() + first.number(1);
+                double compiled = first.at() + first.number(1);
+                if (!known) {
                     tell(from.at(), first.at(), ACROSS, "gpu.classes");
                     tell(first.at(), compiled, ACROSS, "gpu.compile");
                     tell(compiled, end, ACROSS, "gpu.first");
-                    tell(begin, there, BRIDGE, "gpu.there");
-                    tell(there, back, BRIDGE, "gpu.kernel");
-                    tell(back, last.at() + last.number(0), BRIDGE, "gpu.back");
-                } else {
-                scenes.add(scene(from.at(), first.at(), 9, ACROSS, 0, () -> "Your program loads TornadoVM, which is Java too. These are its classes."));
-                scenes.add(scene(first.at(), end, 8, ACROSS, 0.5, () -> {
-                    double in = at - first.at();
-                    return in < first.number(1) ? String.format(Locale.ROOT, "TornadoVM compiles your method for the GPU: %.0f milliseconds.", first.number(1) / 1e6)
-                            : in < first.number(1) + first.number(2) ? String.format(Locale.ROOT, "Now the GPU's own driver compiles it: %.0f milliseconds.", first.number(2) / 1e6) : "It runs on the GPU for the first time.";
-                }));
-                scenes.add(scene(begin, last.at() + last.number(0), 9, BRIDGE, 2, () -> switch (step(last)) {
-                    case 0 -> "Once more, now that everything is compiled. 16 megabytes go across.";
-                    case 1 -> "The GPU calls your method a billion times.";
-                    default -> "The results come back.";
-                }));
                 }
+                tell(begin, there, BRIDGE, "gpu.there");
+                tell(there, back, BRIDGE, "gpu.kernel");
+                tell(back, last.at() + last.number(0), BRIDGE, "gpu.back");
                 String times = cores >= warm ? String.format(Locale.ROOT, "The GPU was %.1f times as fast", cores / warm) : String.format(Locale.ROOT, "The GPU was %.1f times slower", warm / cores);
                 coming = new Result(times, List.of(new String[] {String.format("All %.0f CPU cores", measured.number(0)), ms(cores)}, new String[] {"GPU, first time, with compiling", ms(measured.number(2))},
                         new String[] {"GPU, after that, with copying", ms(warm)}, new String[] {"Largest difference in a result", worst > 1e6 ? "very large" : String.format(Locale.ROOT, "%.5f%%", worst * 100)}),
@@ -545,6 +569,7 @@ final class Story {
         if (wish == 't' && flock != null) {
             var times = flockTimes();
             if (times != null) {
+                verdict = clip("million.end", times[0] / 1e6);
                 coming = new Result("One million virtual threads", List.of(new String[] {"All started after", String.format(Locale.ROOT, "%.2f s", times[0] / 1e6)},
                         new String[] {"The first one ended after", String.format(Locale.ROOT, "%.2f s", times[1] / 1e6)}, new String[] {"The last one ended after", String.format(Locale.ROOT, "%.2f s", times[2] / 1e6)}),
                         times[0] < times[1] ? "So for a while, all million were there at the same time. Each one wrote down its own beginning and end. The way that it flies is ours."
@@ -599,7 +624,7 @@ final class Story {
         if (scene != null) {
             live = false;
             double end = scene.to.getAsDouble();
-            spoken += at >= scene.from ? seconds : 0;
+            spoken += at >= scene.from && (scene.clip == null || scene.clip.seconds().isDone()) ? seconds : 0;
             if (at < scene.from) { // quickly to where it begins
                 speed = Math.max(1, Math.max(speed, (scene.from - at) / 0.5e9));
                 at = Math.min(scene.from, at + speed * seconds * 1e9);
@@ -662,7 +687,7 @@ final class Story {
             return;
         }
         if (talk != null) {
-            talked += seconds;
+            talked += talk.seconds().isDone() ? seconds : 0;
             if (talked < talk.lasts() + PAUSE) {
                 return;
             }

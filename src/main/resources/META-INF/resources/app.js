@@ -55,11 +55,12 @@ function show(bytes) {
   put('pace', scene.pace)
   if (scene.classes !== classes) { classes = scene.classes; grew = performance.now() }
   put('newest', scene.newest && performance.now() - grew < 4000 && `${scene.classes.toLocaleString('en')} ${scene.classes === 1 ? 'class' : 'classes'}. Newest: ${scene.newest}`)
-  put('caption', editing ? '' : scene.caption)
+  put('caption', editing ? '' : scene.caption || (box ? '' : $('said').textContent))
   if (tour && !scene.tour) told = tour
   tour = scene.tour
   speak(scene.voice)
   output(scene.output)
+  setup(scene.setup)
   put('skip', tour ? 'End the story' : 'Skip to now')
   onward(scene.result)
   $('skip').disabled = scene.live && !tour
@@ -82,7 +83,7 @@ function numbers(result) {
 /** The next story, under the numbers of the last one. */
 const NAMES = ['', 'One core', 'All cores', 'The GPU']
 function onward(result) {
-  const next = result && told && told < 3 ? told + 1 : 0
+  const next = result && told > 0 && told < 3 ? told + 1 : 0
   $('onward').hidden = !next
   if (next) { $('onward').dataset.tour = next; put('onward', `Next story: ${NAMES[next].toLowerCase().replace('gpu', 'GPU')}`) }
 }
@@ -94,13 +95,22 @@ function output(lines) {
   $('output').hidden = !jar || !lines.length
   put('output', lines.join('\n'))
 }
-let later = 0
-const hush = () => { clearTimeout(later); narrator.pause() }
+/** What the watched JVM runs with, in its own words. */
+let known = ''
+function setup(rows) {
+  const key = JSON.stringify(rows)
+  if (key === known) return
+  known = key; $('setup').hidden = !rows.length
+  $('setup').querySelector('dl').replaceChildren(...rows.flatMap(([a, b]) => ['dt', 'dd'].map((kind, i) => { const e = document.createElement(kind); e.textContent = i ? b : a; return e })))
+}
+let later = 0, after = null
+const hush = () => { clearTimeout(later); after = null; narrator.pause() }
+narrator.addEventListener('ended', () => { if (after) after() })
 function speak(key) {
   if (key === saying) return
   saying = key
   if (!key) return // she finishes her sentence
-  clearTimeout(later)
+  clearTimeout(later); after = null
   const begin = () => {
     hush()
     if ($('voice').ariaPressed !== 'true') return
@@ -108,7 +118,7 @@ function speak(key) {
     narrator.play().catch(e => { if (e.name === 'NotAllowedError') say('Your browser blocked the voice. Allow sound for this page.') })
   }
   const left = narrator.paused || narrator.ended ? 0 : (narrator.duration || 8) - narrator.currentTime
-  if (left > 0) later = setTimeout(begin, Math.min(left + 0.2, 8) * 1000) // a line that began late may end
+  if (left > 0) { after = begin; later = setTimeout(begin, (left + 5) * 1000) } // a line that began late may end
   else begin()
 }
 
@@ -138,7 +148,7 @@ function label(labels) {
   ink.setTransform(dots, 0, 0, dots, 0, 0); ink.clearRect(0, 0, innerWidth, innerHeight)
   ink.shadowColor = '#000'; ink.shadowBlur = 6
   const taken = [] // no names under the boxes
-  for (const id of ['time', 'panel', 'result', 'found', 'tech', 'legend', 'caption', 'ways']) { const r = $(id).getBoundingClientRect(); if (r.width) taken.push({ x: r.x, y: r.y, w: r.width, h: r.height }) }
+  for (const id of ['time', 'panel', 'result', 'found', 'tech', 'side', 'caption', 'ways']) { const r = $(id).getBoundingClientRect(); if (r.width) taken.push({ x: r.x, y: r.y, w: r.width, h: r.height }) }
   const free = (x, y, w, h) => !taken.some(t => x < t.x + t.w + 6 && t.x < x + w + 6 && y < t.y + t.h && t.y < y + h) && taken.push({ x, y, w, h })
   for (const l of labels) { // the important ones come first, and nobody writes over them
     let px = f.left + l.x * f.w
@@ -169,7 +179,7 @@ function hear(news) {
     return
   }
   if (!started) { started = true; say('') }
-  if (news.soon) say(news.soon)
+  if (news.soon !== null) say(news.soon)
   if (news.ran) { hush(); editing = false; told = 0; saying = ''; if (!news.soon) say(''); wanted.zoom = 1; found(null); $('run').disabled = $('open').disabled = $('start').disabled = false; document.activeElement?.blur() }
   if (news.broken) { say(news.broken); $('run').disabled = $('open').disabled = $('start').disabled = false }
 }
@@ -178,10 +188,11 @@ function say(text) { put('said', text) }
 function arrange() {
   $('panel').hidden = !editing && !box; $('panel').classList.toggle('box', !editing)
   document.body.classList.toggle('beside', !editing && box && !spot)
-  $('edit').ariaPressed = box; put('edit', jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('legend').hidden = !running || editing
+  $('edit').ariaPressed = box; put('edit', jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('side').hidden = !running || editing
   $('tech').hidden = !$('found').hidden
   if (editing) $('result').hidden = true; else if (shown) $('result').hidden = false
   $('caption').hidden = editing
+  document.body.classList.toggle('numbers', !$('result').hidden)
   document.body.classList.toggle('editing', editing)
   wanted.side = 0
 }
@@ -240,6 +251,33 @@ $('voice').onclick = () => {
   if (!on) hush()
 }
 
+// ---- music, made by the server. Browsers only allow it after a first click
+let hall = null, volume = null, band = null, piece = null
+async function tune() {
+  if (!hall) return
+  const on = $('music').ariaPressed === 'true'
+  if (!on) { if (band) { const old = band; band = null; old.gain.gain.setTargetAtTime(0, hall.currentTime, .6); setTimeout(() => old.source.stop(), 4000) } return }
+  if (band) return
+  try { piece ||= fetch('/music.wav').then(r => { if (!r.ok) throw new Error('no music'); return r.arrayBuffer() }).then(b => hall.decodeAudioData(b)); await piece } catch { piece = null; return }
+  if (band || $('music').ariaPressed !== 'true') return
+  const source = hall.createBufferSource(), gain = hall.createGain()
+  source.buffer = await piece; source.loop = true
+  gain.gain.value = 0; gain.gain.setTargetAtTime(1, hall.currentTime, 2)
+  source.connect(gain).connect(volume); source.start(); band = { source, gain }
+}
+/** While the narrator speaks, the music steps back. */
+const softer = on => volume?.gain.setTargetAtTime(on ? .2 : .42, hall.currentTime, on ? .5 : 1.4)
+narrator.addEventListener('playing', () => softer(true))
+for (const end of ['pause', 'ended', 'emptied']) narrator.addEventListener(end, () => softer(false))
+function wake() {
+  if (!started) return
+  if (!hall) { hall = new AudioContext(); volume = hall.createGain(); volume.gain.value = narrator.paused ? .42 : .2; volume.connect(hall.destination) }
+  if (hall.state === 'suspended') hall.resume()
+  tune()
+}
+for (const kind of ['pointerup', 'keydown']) document.addEventListener(kind, wake)
+$('music').onclick = () => { const on = $('music').ariaPressed !== 'true'; $('music').ariaPressed = on; put('music', on ? 'Music on' : 'Music off'); tune() }
+
 // the box with the method goes where somebody puts it
 let spot = null, grabbed = null
 function place() {
@@ -262,7 +300,7 @@ addEventListener('resize', place)
 new ResizeObserver(() => document.body.style.setProperty('--floor', `${Math.max(88, $('ways').offsetHeight + 44)}px`)).observe($('ways')) // everything stands above the buttons
 $('again').onclick = () => { hush(); wanted.zoom = 1; found(null); send({ again: true }) }
 $('skip').onclick = () => { hush(); send({ skip: true }) }
-for (const b of $('moments').children) b.onclick = () => { wanted.zoom = 1; found(null); touched = -1e9; send({ close: true }); send({ moment: b.dataset.moment }) }
+for (const b of $('moments').children) b.onclick = () => { wanted.zoom = 1; found(null); touched = -1e9; send({ close: true }); send({ moment: b.dataset.moment, voice: $('voice').ariaPressed === 'true' }) }
 $('done').onclick = () => send({ close: true })
 $('close').onclick = () => found(null)
 

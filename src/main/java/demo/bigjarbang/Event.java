@@ -9,6 +9,8 @@ package demo.bigjarbang;
 record Event(long at, Kind kind, String name, int level, int id, long size, String line) {
 
     enum Kind {
+        /** Something that the JVM chose, or found out about the computer, as "Heap Region Size: 8M". */
+        SETTING,
         /** HotSpot's own name for the step that makes the first objects. */
         GENESIS,
         /** A part of the JVM is there from now on. */

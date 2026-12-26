@@ -19,7 +19,8 @@ final class Sky {
     static final int MOST = 16384;
     static final int SPRITE = 8; // x, y, z, size, red, green, blue, spikes
     static final int STROKE = 9; // from, to, color
-    static final int REGIONS = 2048; // of one megabyte each
+    static final int REGIONS = 2048; // places in the picture of the heap, for a megabyte each, or more in a very large heap
+    private static final int MOST_REGIONS = 1 << 15;
     static final int REGION = 4; // red, green, blue, light
 
     static final String MINE = "Yours::mine";
@@ -155,8 +156,11 @@ final class Sky {
     private final Map<Integer, Star> code = new LinkedHashMap<>();
     private final Map<String, List<String>> lines = new HashMap<>();
     private final Map<String, Region> regions = new HashMap<>();
-    private final String[] use = new String[REGIONS];
-    private final double[] changed = new double[REGIONS];
+    private final String[] use = new String[MOST_REGIONS];
+    private final double[] changed = new double[MOST_REGIONS];
+    private int end; // regions that were ever there
+    private int regionSize = 1; // megabytes
+    private String collector = "";
     private final int[] used = new int[2]; // regions in use, and regions that are there
     private final java.util.Set<String> jarred = new java.util.HashSet<>(); // packages that are in the jar
     private int near; // packages around the class loader, and
@@ -203,6 +207,7 @@ final class Sky {
         compiled = 0;
         installed = 0;
         collections = 0;
+        end = 0;
         lastPause = 0;
         lastCollected = "";
         newest = null;
@@ -245,6 +250,7 @@ final class Sky {
                 if (event.name().equals(HEAP)) {
                     places.get(COLLECTOR).since = now;
                     places.get(COLLECTOR).line = event.line();
+                    collector = event.line().substring(event.line().indexOf("Using ") + 6);
                 }
             }
             case CLASS -> load(event, now);
@@ -290,6 +296,11 @@ final class Sky {
                 }
             }
             case REGION -> region(event, now);
+            case SETTING -> {
+                if (event.name().matches("Heap Region Size: \\d+M")) {
+                    regionSize = Integer.parseInt(event.name().replaceAll("\\D", ""));
+                }
+            }
             case PAUSE -> {
                 if (event.name().startsWith("G1")) {
                     collections++;
@@ -310,7 +321,7 @@ final class Sky {
 
     private void region(Event event, double now) {
         int i = event.id();
-        if (i >= REGIONS || use[i].equals(event.name())) {
+        if (i >= MOST_REGIONS || use[i].equals(event.name())) {
             return;
         }
         boolean before = !use[i].isEmpty() && !use[i].equals("FREE");
@@ -318,6 +329,7 @@ final class Sky {
         used[0] += (after ? 1 : 0) - (before ? 1 : 0);
         used[1] += (event.name().isEmpty() ? 0 : 1) - (use[i].isEmpty() ? 0 : 1);
         use[i] = event.name();
+        end = Math.max(end, i + 1);
         changed[i] = now;
     }
 
@@ -478,8 +490,8 @@ final class Sky {
                 yield star == null ? place.name.equals(C1) ? "compiles fast" : "compiles for speed" : star.mine() ? "compiles your method" : "compiles " + brief(star.name);
             }
             case CODE -> String.format("%,d pieces of machine code", Math.max(0, installed));
-            case HEAP -> String.format("%,d of %,d MB in use", used[0], used[1]);
-            case COLLECTOR -> collections == 0 ? "no pause yet" : String.format(java.util.Locale.ROOT, "%d %s, last %.1f ms%s", collections, collections == 1 ? "pause" : "pauses", lastPause, lastCollected.isEmpty() ? "" : ", " + lastCollected);
+            case HEAP -> used[1] == 0 ? "" : String.format("%,d of %,d MB in use", used[0] * regionSize, used[1] * regionSize);
+            case COLLECTOR -> !collector.equals("G1") ? collector : collector + (collections == 0 ? ", no pause yet" : String.format(java.util.Locale.ROOT, ", %d %s, last %.1f ms%s", collections, collections == 1 ? "pause" : "pauses", lastPause, lastCollected.isEmpty() ? "" : ", " + lastCollected));
             case JAR -> String.format("%,d of its classes", classesThrown);
             case NATIVE -> "outside of the heap";
             case TORNADO -> "compiles Java for the GPU";
@@ -549,7 +561,19 @@ final class Sky {
             double[] p = {from[0] + (to[0] - from[0]) * part, 0, from[2] + (to[2] - from[2]) * part - 7 * part * (1 - part)};
             out.put(p, 0.13, way > 0 ? 1.6 : LIME[0], way > 0 ? 2.0 : LIME[1], way > 0 ? 2.8 : LIME[2], 0.35);
         }
-        for (int i = 0; i < REGIONS; i++) {
+        int[] there = new int[used[1]]; // one region lies far behind the others, so only those that are there get a place
+        for (int i = 0, n = 0; i < end && n < there.length; i++) {
+            if (!use[i].isEmpty()) {
+                there[n++] = i;
+            }
+        }
+        int unit = 1; // megabytes for a place
+        while ((long) there.length * regionSize > (long) REGIONS * unit) {
+            unit *= 2;
+        }
+        for (int place = 0; place < REGIONS; place++) {
+            int n = (int) ((long) place * unit / regionSize);
+            int i = n < there.length ? there[n] : MOST_REGIONS - 1;
             double[] c = switch (use[i]) {
                 case "" -> new double[] {0, 0, 0, 0};
                 case "FREE" -> new double[] {0.5, 0.75, 1.1, 0.05};
@@ -559,9 +583,9 @@ final class Sky {
             };
             double flash = use[i].isEmpty() ? 0 : Math.exp(-2.5 * (now - changed[i]));
             for (int k = 0; k < 3; k++) {
-                heap.set(REGION * i + k, (float) c[k]);
+                heap.set(REGION * place + k, (float) c[k]);
             }
-            heap.set(REGION * i + 3, (float) (c[3] * (1 + 2.5 * flash)));
+            heap.set(REGION * place + 3, (float) (c[3] * (1 + 2.5 * flash)));
         }
         return new int[] {out.sprites, out.strokes};
     }
