@@ -1,0 +1,61 @@
+# id | checksum of the text | how it sounds, one breath after the other; # is a number
+one.birth|8cdac76e|ðˌɪs ɪz ɐ ʤˈɑvə vˈɜɹʧəwəl məʃˈin, ɪn ɪts vˈɛɹi fˈɜɹst mˈɪləsˌɛkəndz. wˌi sˈi ɪt ɪn slˈO mˈOʃən.
+one.parts|ce3e2490|ˌɪt bˈɪldz ɪtsˈɛlf, pˈɑɹt bI pˈɑɹt. ðə kˈOd kˈæʃ ɪz fɔɹ məʃˈin kˈOd, ænd ðə hˈip ɪz fɔɹ ˈɑbʤəkts.
+one.classes|7d22961f|nˈW ðə klˈæs lˈOdəɹ wˈAks ˌʌp. ˈɛvəɹi stˈɑɹ ɪz ɐ klˈæs, ænd ʤˈɑvə nˈidz hˈʌndɹədz ʌv ðˌɛm bəfˈɔɹ jʊɹ kˈOd kæn stˈɑɹt.
+one.compilers|ea6a6297|ði ɪntˈɜɹpɹəTəɹ ænd ðə θɹˈɛdz tˈAk ðɛɹ plˈAsᵻz. ˌænd hˈɪɹ ɑɹ tˈu kəmpˈIləɹz, wˌɪʧ wˈAt fɔɹ sˈʌmθˌɪŋ tə dˈu.
+one.method|82a2135e|ðˌɪs ɪz jʊɹ mˈɛθəd. ði ɪntˈɜɹpɹəTəɹ ɹˈʌnz ɪt, stˈɛp bI stˈɛp. ðˈæt ɪz slˈO, bˌʌt ɪt kæn bəɡˈɪn æt wˈʌns.
+one.blue|26c8f630|ˌɪt ɪz kˈɔld əɡˈɛn ænd əɡˈɛn. sˌO ðə fˈɜɹst kəmpˈIləɹ, sˈi wˈʌn, kwˈɪkli tˈɜɹnz ɪt ˈɪntu məʃˈin kˈOd.
+one.hot|1914858d|nˈW ðə stˈɑɹ ɪz blˈu. bˌʌt ɪt ɪz stˈɪl hˈɑt, ænd sˈi tˈu, ðə sˈɛkənd kəmpˈIləɹ, tˈAks ɐ klˈOsəɹ lˈʊk.
+one.gold|eadfbe6c|ɡˈOld. ðə bˈɛst məʃˈin kˈOd ðæt ðɪs ʤˈA vˈi ˈɛm kæn mˌAk, # mˈɪləsˌɛkəndz ˈæftəɹ jʊɹ mˈɛθəd wʌz lˈOdᵻd.
+one.work|2fa6f52d|nˈW lˈɛt ˌʌs ɡˈɪv ɪt sˌʌm wˈɜɹk. wˈʌn θɹˈɛd, ˌɔn wˈʌn kˈɔɹ, kˈɔlz jʊɹ mˈɛθəd ɐ bˈɪljən tˈImz.
+one.run|a29af447|hˈɪɹ ɪz ðˈæt θɹˈɛd, ˌɔn ɪts wˈA əɹˈWnd jʊɹ mˈɛθəd. ˈɛvəɹi spˈɑɹk ɪz əlˈɛvᵊn mˈɪljᵊn kˈɔlz ðæt ɑɹ dˈʌn.
+one.alone|81830df3|wˈʌn pˈɑɹt ˈæftəɹ ði ˈʌðəɹ. ɐ sˈɪŋɡᵊl θɹˈɛd kæn ˈOnli dˈu wˈʌn θˈɪŋ æt ɐ tˈIm.
+one.end.ms|9c7626e2|ɐ bˈɪljən kˈɔlz, ˈɪn # mˈɪləsˌɛkəndz, ˌɔn ɐ sˈɪŋɡᵊl kˈɔɹ. wˌʌt kʊd ˈɔl ðə kˈɔɹz dˈu təɡˈɛðəɹ?
+one.end.s|7464fe03|ɐ bˈɪljən kˈɔlz, ˈɪn # sˈɛkəndz, ˌɔn ɐ sˈɪŋɡᵊl kˈɔɹ. wˌʌt kʊd ˈɔl ðə kˈɔɹz dˈu təɡˈɛðəɹ?
+all.birth|9b528c30|ɐ nˈu vˈɜɹʧəwəl məʃˈin, ænd ðə sˈAm mˈɛθəd. jˌu nˈO ðə wˈA bI nˈW: fˈɜɹst ði ɪntˈɜɹpɹəTəɹ, ðˈɛn blˈu, ænd ðˈɛn ɡˈOld.
+all.work|328f8ca4|ðˌɪs tˈIm ðə wˈɜɹk ɪz kˈʌt ˈɪntu smˈɔl pˈɑɹts, ænd ðɛɹ ɪz wˈʌn θɹˈɛd fɔɹ ˈɛvəɹi kˈɔɹ.
+all.one|accf5c6b|fˈɜɹst, wˈʌn θɹˈɛd əlˈOn, sˌO ðæt wi kæn kəmpˈɛɹ. ˈɛvəɹi spˈɑɹk ɪz ɐ pˈɑɹt ðæt ɪz dˈʌn.
+all.ready|91919735|ˌænd nˈW ˈɔl ðə kˈɔɹz, ɪn ɪɡzˈæktli ðə sˈAm slˈO mˈOʃən. dˈu nˌɑt blˈɪŋk.
+all.end|8cdf526f|ˈɔl kˈɔɹz təɡˈɛðəɹ wɜɹ # tˈImz æz fˈæst. mˈɔɹ θɹˈɛdz wʊd nˌɑt hˈɛlp hˈɪɹ, bəkˈʌz ˈɛvəɹi kˈɔɹ ɪz bˈɪzi ˌɔlɹˈɛdi.
+gpu.birth|cd52b80a|wˈʌn mˈɔɹ vˈɜɹʧəwəl məʃˈin, ænd ðə sˈAm mˈɛθəd. bˌʌt ðɪs tˈIm, ɪt wɪl tɹˈævᵊl fˈɜɹðəɹ.
+gpu.work|2a508026|tɔɹnˈAdO vˈi ˈɛm kæn ɹˈʌn ɐ ʤˈɑvə mˈɛθəd ˌɔn ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ. wˌi lˈɛt ɪt mˈɛʒəɹ fˈɜɹst, ænd ðˈɛn wi wˈɑʧ ɪt slˈOli.
+gpu.classes|497824d1|tɔɹnˈAdO vˈi ˈɛm ɪz ʤˈɑvə tˈu. əbˈWt ɐ θˈWzᵊnd ʌv ɪts klˈæsᵻz əɹˈIv, ænd ðA bəkˈʌm ɐ ɡˈæləksi ʌv ðɛɹ ˈOn.
+gpu.compile|f37a1e0c|ˌɪt tˈAks ðə bˈIt kˈOd ʌv jʊɹ mˈɛθəd, ænd kəmpˈIlz ɪt fɔɹ ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ.
+gpu.first|1aff74b4|ðə dɹˈIvəɹ mˌAks məʃˈin kˈOd fɹʌm ðˈæt. ˌænd ðˈɛn, fɔɹ ðə fˈɜɹst tˈIm, jʊɹ mˈɛθəd ɹˈʌnz ˈOvəɹ ðˈɛɹ.
+gpu.there|8ccba06f|nˈW ˈɛvəɹiθˌɪŋ ɪz ɹˈɛdi, ænd ɪt ɹˈʌnz əɡˈɛn. fˈɔɹ mˈɪljᵊn nˈʌmbəɹz kɹˈɔs ˈOvəɹ.
+gpu.kernel|79043a43|ˈOvəɹ ðˈɛɹ, fˈɔɹ mˈɪljᵊn θɹˈɛdz ʃˈɛɹ ɐ bˈɪljən kˈɔlz ʌv jʊɹ mˈɛθəd, ænd mˈɛni ʌv ðˌɛm ɹˈʌn æt ðə sˈAm tˈIm.
+gpu.back|437a5c69|ˌænd ðə ɹəzˈʌlts kˈʌm hˈOm.
+gpu.faster|72ccb8a1|ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ wʌz # tˈImz æz fˈæst æz ˈɔl ðə kˈɔɹz təɡˈɛðəɹ. ˌænd ˈɔl ðæt ju ɹˈOt wʌz ʤˈɑvə.
+gpu.slower|6e6778aa|ðˌɪs tˈIm, ðə ɡɹˈæfɪks pɹˈɑsˌɛsəɹ wʌz slˈOəɹ. ˌɪt lˈIks mˈɔɹ wˈɜɹk fɔɹ ˈɛvəɹi nˈʌmbəɹ ðən jʊɹ mˈɛθəd hˈæz.
+gpu.failed|6a549edc|tɔɹnˈAdO vˈi ˈɛm kʊd nˌɑt ɹˈʌn ɪt ˌɔn ɐ ɡɹˈæfɪks pɹˈɑsˌɛsəɹ hˈɪɹ. bˌʌt ðə ɹˈɛst ʌv ðɪs jˈunəvəɹs wˈɜɹks wɪðˈWt wˈʌn.
+=zero|0|zˈɪɹO
+=one|0|wˈʌn
+=two|0|tˈu
+=three|0|θɹˈi
+=four|0|fˈɔɹ
+=five|0|fˈIv
+=six|0|sˈɪks
+=seven|0|sˈɛvən
+=eight|0|ˈAt
+=nine|0|nˈIn
+=ten|0|tˈɛn
+=eleven|0|əlˈɛvᵊn
+=twelve|0|twˈɛlv
+=thirteen|0|θˌɜɹtˈin
+=fourteen|0|fˌɔɹtˈin
+=fifteen|0|fˌɪftˈin
+=sixteen|0|sˌɪkstˈin
+=seventeen|0|sˌɛvəntˈin
+=eighteen|0|ˌAtˈin
+=nineteen|0|nˌIntˈin
+=twenty|0|twˈɛnti
+=thirty|0|θˈɜɹTi
+=forty|0|fˈɔɹTi
+=fifty|0|fˈɪfti
+=sixty|0|sˈɪksti
+=seventy|0|sˈɛvənti
+=eighty|0|ˈATi
+=ninety|0|nˈIndi
+=hundred|0|hˈʌndɹəd
+=thousand|0|θˈWzᵊnd
+=point|0|pˈYnt

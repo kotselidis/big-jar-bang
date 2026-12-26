@@ -1,0 +1,237 @@
+package demo.bigjarbang;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class BigJarBangTest {
+
+    @BeforeAll
+    static void gpu() {
+        Main.prepareGpu();
+    }
+
+    private static <T> T wait(int seconds, Supplier<T> what) throws InterruptedException {
+        long end = System.nanoTime() + seconds * 1_000_000_000L;
+        T t;
+        while ((t = what.get()) == null && System.nanoTime() < end) {
+            Thread.sleep(20);
+        }
+        return t;
+    }
+
+    @Test
+    void aRealJvmBuildsItselfAndDoesWhatItIsAskedFor() throws Exception {
+        try (var living = new Living(Yours.FIRST)) {
+            var gold = wait(20, () -> living.first(Event.Kind.INSTALLED, Sky.MINE, 4, 0));
+            assertNotNull(gold);
+            var object = living.first(Event.Kind.CLASS, null, 0, 0);
+            var yours = living.first(Event.Kind.CLASS, "Yours", 0, 0);
+            assertEquals("java.lang.Object", object.name());
+            assertTrue(living.first(Event.Kind.GENESIS, null, 0, 0).at() < object.at() && object.at() < yours.at() && yours.at() < gold.at());
+            for (var part : List.of(Sky.HEAP, Sky.CODE, Sky.INTERPRETER, Sky.THREADS, Sky.C1, Sky.C2)) {
+                assertNotNull(living.first(Event.Kind.PART, part, 0, 0), part);
+            }
+            assertNotNull(wait(5, () -> living.said("mark", 0)));
+
+            living.ask('s');
+            var surprise = wait(5, () -> living.said("surprise", 0));
+            assertNotNull(wait(5, () -> living.first(Event.Kind.DEOPTIMIZED, Sky.MINE, 0, surprise.at())));
+
+            living.ask('g');
+            var done = wait(10, () -> living.said("garbage-done", 0));
+            assertFalse(living.pauses(living.said("garbage", 0).at()).isEmpty());
+            assertTrue(done.number(0) > 1e8);
+
+            var sky = new Sky();
+            for (int i = 0; i < living.size(); i++) {
+                sky.take(living.get(i), i);
+            }
+            assertEquals(4, sky.mine(1e9).level);
+            assertTrue(sky.classes() > 300);
+
+            living.ask('t');
+            assertNotNull(wait(60, () -> living.said("threads-done", 0)));
+            var times = living.threads();
+            for (int i = 0; i < 2 * Eye.COMETS; i++) {
+                assertTrue(times.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, i) > 0);
+            }
+
+            living.ask('c');
+            living.ask('k');
+            var measured = wait(60, () -> living.said("measured", 0) != null ? living.said("measured", 0) : living.said("gpu-failed", 0));
+            assertEquals("measured", measured.what(), String.join(" ", measured.more()));
+            assertTrue(measured.number(4) < 1e-3, "the GPU calculates the same");
+        }
+    }
+
+    /** Plays a story without a voice, with a clock that runs faster while nothing has to be waited for. */
+    private static List<String> play(int tour, Story[] last) throws Exception {
+        var said = new java.util.ArrayList<String>();
+        try (var living = new Living(Yours.FIRST)) {
+            var story = new Story(living, new Sky(), new Narrator(), tour, false);
+            last[0] = story;
+            boolean calm = false;
+            double now = 0;
+            long end = System.nanoTime() + 90_000_000_000L;
+            while (story.tour() > 0 && System.nanoTime() < end) {
+                story.step(0.1, now += 0.1);
+                if (story.waits() && !calm) {
+                    living.ask('k');
+                    calm = living.said("rested", story.asked()) != null;
+                }
+                var clip = story.clip();
+                if (clip != null && (said.isEmpty() || !said.getLast().equals(clip.text()))) {
+                    said.add(clip.text());
+                }
+                Thread.sleep(2);
+            }
+            assertEquals(0, story.tour(), String.join("\n", said));
+        }
+        return said;
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    void aStoryIsToldToItsEnd(int tour) throws Exception {
+        var last = new Story[1];
+        var said = play(tour, last);
+        assertEquals(tour == 1 ? 12 : tour == 2 ? 5 : 9, said.size(), String.join("\n", said));
+        assertNotNull(last[0].result());
+        assertTrue(said.getLast().matches(tour == 1 ? "A billion calls, in [\\d,.]+ .*" : tour == 2 ? "All cores together were [\\d.,]+ times .*" : "(The graphics|This time).*"), said.getLast());
+    }
+
+    @Test
+    void theNarratorKnowsHowEverythingSounds() {
+        var narrator = new Narrator();
+        for (var line : narrator.lines().entrySet()) {
+            var check = new java.util.zip.CRC32();
+            check.update(line.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals("%08x".formatted(check.getValue()), narrator.checks().get(line.getKey()), "run scripts/speak.py: " + line.getKey());
+            assertEquals(line.getValue().contains("{n}"), narrator.sounds().get(line.getKey()).contains("#"));
+        }
+        assertEquals("seven hundred forty two", String.join(" ", Narrator.words("742")));
+        assertEquals("zero point seven", String.join(" ", Narrator.words("0.7")));
+        assertEquals("twelve thousand three hundred", String.join(" ", Narrator.words("12,300")));
+        for (int i = 0; i < 100_000; i += 7) {
+            for (String word : Narrator.words(Narrator.shown(i / 10.0))) {
+                assertTrue(narrator.sounds().containsKey("=" + word), word);
+            }
+        }
+    }
+
+    /** A small jar with a program, a library class, and one that needs something that is not there. */
+    private static java.nio.file.Path jar(java.nio.file.Path folder, String main) throws Exception {
+        var source = folder.resolve("Hello.java");
+        java.nio.file.Files.writeString(source, """
+                package hi;
+                public class Hello {
+                    static { System.out.println("static code ran"); }
+                    public static void main(String[] a) { System.out.println("hello " + String.join("|", a)); new Other().say(); }
+                }
+                class Other { void say() { System.out.println("other"); } }
+                """);
+        assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", folder.toString(), source.toString()));
+        var manifest = new java.util.jar.Manifest();
+        manifest.getMainAttributes().putValue("Manifest-Version", "1.0");
+        if (main != null) {
+            manifest.getMainAttributes().putValue("Main-Class", main);
+        }
+        var file = folder.resolve("hello.jar");
+        try (var out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(file), manifest)) {
+            for (String name : new String[] {"hi/Hello.class", "hi/Other.class"}) {
+                out.putNextEntry(new java.util.jar.JarEntry(name));
+                out.write(java.nio.file.Files.readAllBytes(folder.resolve(name)));
+            }
+        }
+        return file;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aJarUnfolds(boolean run, @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        var file = jar(folder, "hi.Hello");
+        var what = Thrown.look("hello.jar", file);
+        assertEquals("hi.Hello", what.main());
+        assertEquals(2, what.classes());
+        try (var living = new Living(file, run, "one \"two words\"")) {
+            var sky = new Sky();
+            var story = new Story(living, sky, new Narrator(), what, run);
+            long end = System.nanoTime() + 30_000_000_000L;
+            for (double now = 0; story.result() == null && System.nanoTime() < end; Thread.sleep(2)) {
+                story.step(0.1, now += 0.1);
+            }
+            assertNotNull(story.result());
+            assertEquals(2, sky.classesThrown());
+            String said = String.join("\n", living.output());
+            assertEquals(run, said.contains("static code ran"), said);
+            assertEquals(run, said.contains("hello one|two words"), said);
+            assertEquals(!run, said.contains("Looked at 2 classes. All of them could be loaded."), said);
+        }
+    }
+
+    @Test
+    void whatIsNoJarIsRefused(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        var file = java.nio.file.Files.writeString(folder.resolve("a.jar"), "no jar");
+        assertThrows(Yours.Broken.class, () -> Thrown.look("a.jar", file));
+        assertEquals("", Thrown.look("b.jar", jar(folder, null)).main());
+    }
+
+    @Test
+    void understandsWhatThePageSends() {
+        var json = new tools.jackson.databind.ObjectMapper();
+        for (String wish : new String[] {"{\"look\":{\"yaw\":0,\"pitch\":0.2,\"zoom\":1,\"side\":0}}", "{\"again\":true}", "{\"run\":\"x\",\"tour\":1,\"voice\":true}", "{\"pick\":[0.1,0.2]}", "{\"jar\":\"look\",\"arguments\":\"\"}"}) {
+            assertNotNull(json.readValue(wish, SkySocket.Wish.class));
+        }
+    }
+
+    @Test
+    void aLostBetTakesTheMachineCodeAway() {
+        var reader = new Reader();
+        var sky = new Sky();
+        String[] log = {
+            "[100ns][class,load     ] Yours source: file:/x/",
+            "[200ns][jit,compilation]   10       3       Yours::mine (26 bytes)",
+            "[210ns][nmethod,install] Installing method (3) Yours.mine(F)F ",
+            "[220ns][jit,compilation]   11       4       Yours::mine (26 bytes)",
+            "[230ns][jit,compilation]   10       3       Yours::mine (26 bytes)   made not entrant: not used",
+            "[240ns][nmethod,install] Installing method (4) Yours.mine(F)F ",
+            "[300ns][deoptimization ] cid=  11     level=4 Yours.mine(F)F trap_bci=4 unstable_if reinterpret pc=0x1 relative_pc=0x2",
+            "[310ns][jit,compilation]   11       4       Yours::mine (26 bytes)   made not entrant: uncommon trap"};
+        int[] levels = {0, 0, 3, 3, 0, 4, 4, 0};
+        for (int i = 0; i < log.length; i++) {
+            sky.take(reader.read(log[i]), 10 * i);
+            var mine = sky.mine(10 * i + 9);
+            assertEquals(levels[i], mine == null ? 0 : mine.level, log[i]);
+        }
+        assertNull(reader.read("[320ns][jit,inlining   ]    @ 20   Yours::mine (26 bytes)   inline"));
+        assertNull(reader.read("nonsense"));
+    }
+
+    @Test
+    void readsTheHeapAndItsPauses() {
+        var reader = new Reader();
+        assertEquals("EDEN", reader.read("[1ns][gc,region  ] G1HR  127 ALLOC(EDEN) [0x1, 0x2, 0x3]").name());
+        assertEquals("FREE", reader.read("[1ns][gc,region  ] GC(0) G1HR   81 EVAC-RECLAIM(EDEN) [0x1, 0x2, 0x3]").name());
+        assertNull(reader.read("[1ns][gc,region  ] GC(0) G1HR   81 CSET(EDEN) [0x1, 0x2, 0x3]"));
+        assertEquals(1318375, reader.read("[9ns][safepoint ] Safepoint \"G1CollectForAllocation\", Time since last: 1 ns, Reaching safepoint: 3 ns, At safepoint: 4 ns, Leaving safepoint: 2 ns, Total: 1318375 ns, Threads: 0 runnable, 10 total").size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "float mine(float x) { return System.nanoTime(); }", "float mine(float x) { while (true) { } }", "float mine(float x) { return mine(x); }",
+        "float other(float x) { return x; }", "float mine(float x) { return x }", "float mine(float x) { return \\u0041; }", "float mine(float x) { return y; }", "} class A {"})
+    void otherCodeDoesNotRun(String text) {
+        assertThrows(Yours.Broken.class, () -> new Living(text).close());
+    }
+}

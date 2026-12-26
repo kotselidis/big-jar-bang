@@ -1,0 +1,30 @@
+# What the narrator says. {n} is a number that was measured a moment ago. After a change, run scripts/speak.py
+one.birth|This is a Java virtual machine, in its very first milliseconds. We see it in slow motion.
+one.parts|It builds itself, part by part. The code cache is for machine code, and the heap is for objects.
+one.classes|Now the class loader wakes up. Every star is a class, and Java needs hundreds of them before your code can start.
+one.compilers|The interpreter and the threads take their places. And here are two compilers, which wait for something to do.
+one.method|This is your method. The interpreter runs it, step by step. That is slow, but it can begin at once.
+one.blue|It is called again and again. So the first compiler, C1, quickly turns it into machine code.
+one.hot|Now the star is blue. But it is still hot, and C2, the second compiler, takes a closer look.
+one.gold|Gold. The best machine code that this JVM can make, {n} milliseconds after your method was loaded.
+one.work|Now let us give it some work. One thread, on one core, calls your method a billion times.
+one.run|Here is that thread, on its way around your method. Every spark is eleven million calls that are done.
+one.alone|One part after the other. A single thread can only do one thing at a time.
+one.end.ms|A billion calls, in {n} milliseconds, on a single core. What could all the cores do together?
+one.end.s|A billion calls, in {n} seconds, on a single core. What could all the cores do together?
+all.birth|A new virtual machine, and the same method. You know the way by now: first the interpreter, then blue, and then gold.
+all.work|This time the work is cut into small parts, and there is one thread for every core.
+all.one|First, one thread alone, so that we can compare. Every spark is a part that is done.
+all.ready|And now all the cores, in exactly the same slow motion. Do not blink.
+all.end|All cores together were {n} times as fast. More threads would not help here, because every core is busy already.
+gpu.birth|One more virtual machine, and the same method. But this time, it will travel further.
+gpu.work|TornadoVM can run a Java method on the graphics processor. We let it measure first, and then we watch it slowly.
+gpu.classes|TornadoVM is Java too. About a thousand of its classes arrive, and they become a galaxy of their own.
+gpu.compile|It takes the bytecode of your method, and compiles it for the graphics processor.
+gpu.first|The driver makes machine code from that. And then, for the first time, your method runs over there.
+gpu.there|Now everything is ready, and it runs again. Four million numbers cross over.
+gpu.kernel|Over there, four million threads share a billion calls of your method, and many of them run at the same time.
+gpu.back|And the results come home.
+gpu.faster|The graphics processor was {n} times as fast as all the cores together. And all that you wrote was Java.
+gpu.slower|This time, the graphics processor was slower. It likes more work for every number than your method has.
+gpu.failed|TornadoVM could not run it on a graphics processor here. But the rest of this universe works without one.

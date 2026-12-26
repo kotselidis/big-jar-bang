@@ -1,0 +1,434 @@
+package demo.bigjarbang;
+
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import java.io.IOException;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+import uk.ac.manchester.tornado.api.GridScheduler;
+import uk.ac.manchester.tornado.api.KernelContext;
+import uk.ac.manchester.tornado.api.TaskGraph;
+import uk.ac.manchester.tornado.api.TornadoExecutionPlan;
+import uk.ac.manchester.tornado.api.WorkerGrid1D;
+import uk.ac.manchester.tornado.api.enums.DataTransferMode;
+import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
+import uk.ac.manchester.tornado.api.types.arrays.IntArray;
+
+/** Draws the life of the watched JVM. One thread owns the sky and the GPU. */
+@ApplicationScoped
+public class Universe {
+
+    static final int WIDTH = 1600;
+    static final int HEIGHT = 900;
+    private static final int TEAM = 64;
+    private static final List<String> FAMOUS = List.of("java.lang.Object", "java.lang.String", "java.lang.Class", "java.util.HashMap");
+    private static final Logger LOG = Logger.getLogger("BigJarBang");
+
+    /** Where somebody looks from. @param zoom times the distance that the story wants @param side how far the middle is to the right */
+    record Look(float yaw, float pitch, float zoom, float side) {
+    }
+
+    /** A name next to a star. Places are parts of the picture, 0 to 1. */
+    public record Label(double x, double y, String text, String about, String kind) {
+    }
+
+    /** What the page writes over the picture. @param at nanoseconds since the watched JVM started @param free whether a moment can be asked for @param tour the story that is told, or 0 @param voice the sound of what the narrator says now, or "" @param narrator how fast she is, or "" */
+    public record Scene(boolean running, double at, String pace, boolean live, boolean free, boolean paused, String caption, String newest, int classes, List<Label> labels, Story.Result result, int tour, String voice, Machine.Load load, String narrator, List<String> output) {
+    }
+
+    /** @param lines what the JVM wrote about it, word for word */
+    public record Found(String name, String what, double at, List<String> lines) {
+    }
+
+    record Picture(Scene scene, byte[] pixels) {
+    }
+
+    @Inject
+    Narrator narrator;
+    @ConfigProperty(name = "quarkus.http.port")
+    int port;
+
+    private final ExecutorService gpu = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("gpu").factory());
+    private final FloatArray view = new FloatArray(Eye.VIEW);
+    private final FloatArray sprites = new FloatArray(Sky.SPRITE * Sky.MOST);
+    private final FloatArray strokes = new FloatArray(Sky.STROKE * Sky.MOST);
+    private final FloatArray heap = new FloatArray(Sky.REGION * Sky.REGIONS);
+    private final IntArray times = new IntArray(2 * Eye.COMETS);
+    private final IntArray light = new IntArray(Eye.COLORS * WIDTH * HEIGHT);
+    private final FloatArray small = new FloatArray(Eye.COLORS * WIDTH / Eye.SMALL * HEIGHT / Eye.SMALL);
+    private final FloatArray blurred = new FloatArray(small.getSize());
+    private final IntArray picture = new IntArray(WIDTH * HEIGHT);
+    private final Sky sky = new Sky();
+    private final Machine machine = new Machine();
+    private TornadoExecutionPlan plan;
+    private TornadoExecutionPlan crowded; // the same, with the million comets
+    private java.nio.file.Path jarFile;
+    private Thrown jar;
+    private Living living;
+    private Story story;
+    private double time;
+    private Story.View camera = new Story.View(-0.3, 0, 0.1, 25.5);
+    private double cold;
+    private Scene lastScene;
+    private boolean rested;
+    private long last;
+    private Sky.Star picked;
+    private volatile String text = Yours.FIRST;
+    private volatile boolean ready;
+    private volatile String problem = "";
+
+    void start(@Observes StartupEvent event) {
+        gpu.submit(() -> {
+            try {
+                long begin = System.nanoTime();
+                plan = prepare("sky", false);
+                crowded = prepare("flock", true);
+                crowded.execute();
+                draw(new Look(0, 0, 1, 0), 0);
+                ready = true;
+                machine.watch();
+                LOG.infof("Ready in %.1f s", (System.nanoTime() - begin) / 1e9);
+                System.out.printf("%nOpen http://localhost:%d in your browser%n%n", port);
+            } catch (Throwable t) {
+                problem = String.valueOf(t.getMessage());
+                LOG.error("The universe did not start", t);
+            }
+        });
+    }
+
+    boolean ready() {
+        return ready;
+    }
+
+    String problem() {
+        return problem;
+    }
+
+    String text() {
+        return text;
+    }
+
+    /** A new JVM for a new method. The old one ends. */
+    void run(String text, int tour, boolean voice) throws Exception {
+        var next = new Living(text);
+        this.text = text;
+        begin(next, () -> new Story(next, sky, narrator, tour, voice));
+    }
+
+    private void begin(Living next, java.util.function.Supplier<Story> tells) throws Exception {
+        gpu.submit(() -> {
+            if (living != null) {
+                living.close();
+            }
+            living = next;
+            story = tells.get();
+            picked = null;
+        }).get();
+    }
+
+    /** Keeps a jar until the next one comes. @return what is in it */
+    Thrown keep(String name, byte[] bytes) throws Exception {
+        var file = java.nio.file.Files.createTempFile("thrown", ".jar");
+        file.toFile().deleteOnExit();
+        java.nio.file.Files.write(file, bytes);
+        try {
+            var thrown = Thrown.look(name, file);
+            synchronized (this) {
+                if (jarFile != null) {
+                    java.nio.file.Files.deleteIfExists(jarFile);
+                }
+                jarFile = file;
+                jar = thrown;
+            }
+            return thrown;
+        } catch (Yours.Broken e) {
+            java.nio.file.Files.deleteIfExists(file);
+            throw e;
+        }
+    }
+
+    /** A new JVM for the jar. @param run false to look at its classes only */
+    void open(boolean run, String arguments) throws Exception {
+        Living next;
+        Thrown what;
+        synchronized (this) {
+            if (jar == null || run && jar.main().isEmpty()) {
+                throw new Yours.Broken(jar == null ? "There is no jar yet" : "This jar has no main class, so it cannot run");
+            }
+            what = jar;
+            next = new Living(jarFile, run, arguments);
+        }
+        begin(next, () -> new Story(next, sky, narrator, what, run));
+    }
+
+    void again() {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.again();
+                picked = null;
+            }
+        });
+    }
+
+    void skip() {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.skip();
+            }
+        });
+    }
+
+    /** @param wish s for a surprising number, g for garbage, t for a million threads, m for all cores, c for the GPU */
+    void ask(char wish) {
+        gpu.submit(() -> {
+            if (story != null && story.tour() == 0 && "sgtmc".indexOf(wish) >= 0) {
+                story.ask(wish);
+                rested = false;
+            }
+        });
+    }
+
+    void close() {
+        gpu.submit(() -> {
+            if (story != null) {
+                story.close();
+            }
+        });
+    }
+
+    /** The star at a place of the last picture, or null. */
+    Found find(double x, double y) throws Exception {
+        return gpu.submit(() -> {
+            Sky.Star best = null;
+            double least = 22;
+            for (var star : sky.all()) {
+                double d = Math.hypot((star.shownX - x) * WIDTH, (star.shownY - y) * HEIGHT) - (star.mine() ? 14 : star.method() ? 3 : 0);
+                if (star.depth > 0.25 && d < least) {
+                    least = d;
+                    best = star;
+                }
+            }
+            picked = best;
+            if (best != null) {
+                return new Found(best.name, !best.method() ? "A class" : best.level == 4 ? "Machine code from C2" : "Machine code from C1", best.at, List.copyOf(best.lines));
+            }
+            for (var place : sky.places()) {
+                double[] at = project(place.at);
+                double size = place.radius * view.get(12) / Math.max(0.5, at[2]);
+                if (place.here() && place.radius > 0 && !place.line.isEmpty() && at[2] > 0.25 && Math.hypot((at[0] - x) * WIDTH, (at[1] - y) * HEIGHT) < size) {
+                    return new Found(place.name, "A part of the JVM", Double.parseDouble(place.line.substring(1, place.line.indexOf("ns]"))), List.of(place.line));
+                }
+            }
+            return null;
+        }).get();
+    }
+
+    Picture frame(Look look) throws Exception {
+        return gpu.submit(() -> {
+            long now = System.nanoTime();
+            if (rests()) {
+                last = now;
+                return new Picture(lastScene, picture.getSegment().toArray(ValueLayout.JAVA_BYTE));
+            }
+            // a slow page gets fewer pictures, but the same time; only while nobody looks, it stands still
+            double seconds = last == 0 ? 0.016 : Math.min(1, (now - last) / 1e9);
+            last = now;
+            lastScene = draw(look, seconds);
+            return new Picture(lastScene, picture.getSegment().toArray(ValueLayout.JAVA_BYTE));
+        }).get();
+    }
+
+    /** While the watched JVM measures the GPU, nothing is drawn, so that both do not share it. */
+    private boolean rests() throws InterruptedException {
+        if (living == null || !story.waits() || living.said("rest", story.asked()) == null || !living.alive()
+                || living.said("rested", story.asked()) != null) {
+            return false;
+        }
+        if (!rested) {
+            rested = true;
+            living.ask('k');
+        }
+        Thread.sleep(100);
+        return true;
+    }
+
+    private Scene draw(Look look, double seconds) {
+        time += seconds;
+        if (story != null) {
+            story.step(seconds, time);
+        }
+        var to = story == null ? camera : story.view();
+        double follow = 1 - Math.exp(-1.7 * seconds);
+        camera = new Story.View(camera.x() + (to.x() - camera.x()) * follow, camera.y() + (to.y() - camera.y()) * follow, camera.z() + (to.z() - camera.z()) * follow,
+                camera.distance() + (to.distance() - camera.distance()) * follow);
+        cold += ((story != null && story.paused() ? 1 : 0) - cold) * (1 - Math.exp(-6 * seconds));
+        double far = Math.clamp(camera.distance() * Math.clamp(look.zoom, 0.1f, 4f), 1.2, 90);
+        // the eye is in front of the map, where y is negative
+        double yaw = look.yaw - Math.PI / 2;
+        double pitch = Math.clamp(look.pitch, -1.5, 1.5);
+        double[] out = {Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)};
+        double[] right = {-Math.sin(yaw), Math.cos(yaw), 0};
+        double[] up = {-Math.sin(pitch) * Math.cos(yaw), -Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch)};
+        double[] middle = {camera.x(), camera.y(), camera.z()};
+        for (int i = 0; i < 3; i++) {
+            view.set(i, (float) (middle[i] + far * out[i]));
+            view.set(3 + i, (float) right[i]);
+            view.set(6 + i, (float) up[i]);
+            view.set(9 + i, (float) -out[i]);
+        }
+        view.set(12, WIDTH * 0.9f);
+        view.set(13, WIDTH * (0.5f + Math.clamp(look.side, 0f, 0.4f)));
+        view.set(14, 1f);
+        int[] n = sky.fill(sprites, strokes, heap, time, seconds, story == null ? new Sky.Extra(0, new double[0], false, 0, false, 0, null, 0) : story.extra(cold));
+        view.set(15, n[0]);
+        view.set(16, n[1]);
+        view.set(18, story == null ? 0 : (float) story.orbit());
+        view.set(19, (float) cold);
+        view.set(20, (float) far);
+        double flock = story == null ? -1 : story.flock();
+        view.set(17, (float) flock);
+        if (flock >= 0 && threads()) {
+            crowded.execute();
+        } else {
+            plan.execute();
+        }
+        for (var star : sky.all()) {
+            double[] at = project(star.place(time));
+            star.shownX = at[0];
+            star.shownY = at[1];
+            star.depth = at[2];
+        }
+        var newest = sky.newest();
+        return story == null ? new Scene(false, 0, "", false, false, false, "", "", 0, List.of(), null, 0, "", machine.load(), narrator.last(), List.of())
+                : new Scene(true, story.at(), story.pace(), story.isLive(), story.free() && story.tour() == 0, story.paused(), story.caption(), newest == null ? "" : newest.name, sky.classes(), labels(far), story.result(), story.tour(), story.clip() == null ? "" : story.clip().key(), machine.load(), narrator.last(), living.output());
+    }
+
+    /** Takes over what the million threads wrote down until now. */
+    private boolean threads() {
+        try {
+            var from = living.threads();
+            if (from != null) {
+                MemorySegment.copy(from, 0, times.getSegment(), 0, from.byteSize());
+            }
+            return from != null;
+        } catch (IOException e) {
+            LOG.debug("No threads to read", e);
+            return false;
+        }
+    }
+
+    /** @return where a point is on the picture, 0 to 1, and how far away */
+    private double[] project(double[] at) {
+        double x = at[0] - view.get(0);
+        double y = at[1] - view.get(1);
+        double z = at[2] - view.get(2);
+        double depth = x * view.get(9) + y * view.get(10) + z * view.get(11);
+        double scale = view.get(12) / Math.max(0.01, depth);
+        return new double[] {((x * view.get(3) + y * view.get(4) + z * view.get(5)) * scale + view.get(13)) / WIDTH, 0.5 - (x * view.get(6) + y * view.get(7) + z * view.get(8)) * scale / HEIGHT, depth};
+    }
+
+    private List<Label> labels(double far) {
+        var labels = new ArrayList<Label>();
+        var mine = sky.mine(time);
+        if (sky.star("Yours") != null) {
+            double[] at = mine == null ? project(sky.place(Sky.INTERPRETER).at) : new double[] {mine.shownX, mine.shownY, mine.depth};
+            add(labels, at, "your method", "", "mine");
+        }
+        for (var place : sky.places()) {
+            if (place.here()) {
+                double[] at = place.at.clone();
+                if (place.name.equals(Sky.HEAP)) {
+                    at[0] = -7.6; // the heap fills from the left
+                }
+                at[2] -= place.name.equals(Sky.HEAP) ? 0.75 : place.radius * 1.1 + 0.12; // under it
+                add(labels, project(at), place.name, sky.about(place, time), "place");
+            }
+        }
+        if (picked != null && !picked.mine() && time < picked.gone) {
+            add(labels, new double[] {picked.shownX, picked.shownY, picked.depth}, picked.name.replace("::", "."), "", "picked");
+        }
+        for (var name : FAMOUS) {
+            var star = sky.star(name);
+            if (star != null && star != picked && far < 32 && !star.flies(time)) {
+                add(labels, new double[] {star.shownX, star.shownY, star.depth}, Sky.brief(name), "", "famous");
+            }
+        }
+        return labels;
+    }
+
+    private static void add(List<Label> labels, double[] at, String text, String about, String kind) {
+        if (at[2] > 0.25 && at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 1) {
+            labels.add(new Label(at[0], at[1], text, about, kind));
+        }
+    }
+
+    /** @param crowd with the million comets, which are many bytes to send */
+    private TornadoExecutionPlan prepare(String name, boolean crowd) {
+        int smallWidth = WIDTH / Eye.SMALL;
+        int smallHeight = HEIGHT / Eye.SMALL;
+        var context = new KernelContext();
+        var graph = new TaskGraph(name).transferToDevice(DataTransferMode.FIRST_EXECUTION, light, small, blurred)
+                .transferToDevice(DataTransferMode.EVERY_EXECUTION, view, sprites, strokes, heap);
+        if (crowd) {
+            graph.transferToDevice(DataTransferMode.EVERY_EXECUTION, times);
+        }
+        graph.task("darken", Eye::darken, context, light, light.getSize())
+                .task("draw", Eye::draw, context, strokes, view, light, Sky.MOST, WIDTH, HEIGHT)
+                .task("dust", Eye::dust, context, heap, view, light, Sky.REGIONS, WIDTH, HEIGHT)
+                .task("shine", Eye::shine, context, sprites, view, light, Sky.MOST, WIDTH, HEIGHT);
+        if (crowd) {
+            graph.task("fly", Eye::fly, context, times, view, light, Eye.COMETS, WIDTH, HEIGHT);
+        }
+        graph.task("shrink", Eye::shrink, context, light, small, WIDTH, smallWidth, smallHeight)
+                .task("glow", Eye::glow, context, small, blurred, 0, smallWidth, smallHeight)
+                .task("glow2", Eye::glow, context, blurred, small, 1, smallWidth, smallHeight)
+                .task("develop", Eye::develop, context, light, small, view, picture, WIDTH, HEIGHT)
+                .transferToHost(DataTransferMode.EVERY_EXECUTION, picture);
+        var grid = new GridScheduler();
+        grid.addWorkerGrid(name + ".darken", threads(light.getSize()));
+        grid.addWorkerGrid(name + ".draw", threads(Sky.MOST * Eye.STEPS));
+        grid.addWorkerGrid(name + ".dust", threads(Sky.REGIONS * Eye.DUST));
+        grid.addWorkerGrid(name + ".shine", threads(Sky.MOST));
+        if (crowd) {
+            grid.addWorkerGrid(name + ".fly", threads(Eye.COMETS));
+        }
+        for (String task : new String[] {".shrink", ".glow", ".glow2"}) {
+            grid.addWorkerGrid(name + task, threads(small.getSize()));
+        }
+        grid.addWorkerGrid(name + ".develop", threads(WIDTH * HEIGHT));
+        return new TornadoExecutionPlan(graph.snapshot()).withGridScheduler(grid);
+    }
+
+    private static WorkerGrid1D threads(int needed) {
+        var grid = new WorkerGrid1D((needed + TEAM - 1) / TEAM * TEAM);
+        grid.setLocalWork(TEAM, 1, 1);
+        return grid;
+    }
+
+    void stop(@Observes ShutdownEvent event) throws Exception {
+        gpu.submit(() -> {
+            if (living != null) {
+                living.close();
+            }
+            for (var p : new TornadoExecutionPlan[] {plan, crowded}) {
+                if (p != null) {
+                    p.freeDeviceMemory();
+                    p.close();
+                }
+            }
+            return null;
+        });
+        gpu.shutdown();
+        gpu.awaitTermination(5, TimeUnit.SECONDS);
+    }
+}

@@ -1,0 +1,317 @@
+const $ = id => document.getElementById(id)
+const sky = $('sky'), pen = sky.getContext('2d', { alpha: false }), names = $('names'), ink = names.getContext('2d'), code = $('method')
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const look = { yaw: 0, pitch: 0.2, zoom: 1, side: 0 }
+const wanted = { ...look }
+const words = new TextDecoder()
+let socket, touched = -1e9, started = false, running = false, editing = true, box = true, moved = false
+let tour = 0, told = 0
+
+$('run').querySelector('kbd').textContent = /Mac/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl Enter'
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/sky`)
+  socket.binaryType = 'arraybuffer'
+  socket.onopen = ask
+  socket.onmessage = e => typeof e.data === 'string' ? hear(JSON.parse(e.data)) : arrive(e.data)
+  socket.onclose = e => {
+    $('run').disabled = $('open').disabled = $('start').disabled = false
+    if (e.code === 4000) { say('The universe moved to another tab. Reload this page to get it back.'); return }
+    say('Connection lost. Trying again.'); started = false; setTimeout(connect, 2000)
+  }
+}
+const send = wish => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(wish)) }
+
+/** One picture is asked for at a time, so a slow computer shows fewer of them, not older ones. */
+function ask() {
+  const idle = performance.now() - touched
+  if (idle > 15000 && !editing) { // back to the front, where the map is easy to read
+    wanted.yaw = calm ? 0 : 0.13 * Math.sin(performance.now() / 9000); wanted.pitch = 0.2
+  }
+  for (const k in look) look[k] += (wanted[k] - look[k]) * 0.12
+  send({ look })
+}
+
+/** Shows a picture with the next refresh of the screen, and lets the server draw another one meanwhile. */
+let next = null
+function arrive(bytes) {
+  const behind = next !== null
+  next = bytes
+  if (behind) return
+  ask()
+  requestAnimationFrame(() => { const late = next !== bytes; show(next); next = null; if (late) ask() })
+}
+
+function show(bytes) {
+  const n = new DataView(bytes).getInt32(0)
+  const scene = JSON.parse(words.decode(new Uint8Array(bytes, 4, n)))
+  pen.putImageData(new ImageData(new Uint8ClampedArray(bytes, 4 + n), sky.width, sky.height), 0, 0)
+  label(scene.labels)
+  running = scene.running
+  busy(scene.load, scene.narrator)
+  arrange()
+  if (!running) return
+  $('clock').innerHTML = `${(scene.at / 1e6).toLocaleString('en', { minimumFractionDigits: scene.live ? 0 : 3, maximumFractionDigits: scene.live ? 0 : 3 })}<small>milliseconds since the JVM started</small>`
+  put('pace', scene.pace)
+  if (scene.classes !== classes) { classes = scene.classes; grew = performance.now() }
+  put('newest', scene.newest && performance.now() - grew < 4000 && `${scene.classes.toLocaleString('en')} ${scene.classes === 1 ? 'class' : 'classes'}. Newest: ${scene.newest}`)
+  put('caption', editing ? '' : scene.caption)
+  if (tour && !scene.tour) told = tour
+  tour = scene.tour
+  speak(scene.voice)
+  output(scene.output)
+  put('skip', tour ? 'End the story' : 'Skip to now')
+  onward(scene.result)
+  $('skip').disabled = scene.live && !tour
+  document.body.classList.toggle('still', scene.paused)
+  for (const b of $('moments').children) b.disabled = !scene.free
+  numbers(scene.result)
+}
+let shown = null, classes = 0, grew = 0
+/** The numbers of a moment, when it is over. */
+function numbers(result) {
+  const key = result && JSON.stringify(result)
+  if (key === shown) return
+  shown = key
+  $('result').hidden = !result
+  if (!result) return
+  found(null)
+  $('title').textContent = result.title; $('note').textContent = result.note; $('note').hidden = !result.note
+  $('rows').replaceChildren(...result.rows.map(row => { const tr = document.createElement('tr'); for (const text of row) { const td = document.createElement('td'); td.textContent = text; tr.append(td) } return tr }))
+}
+/** The next story, under the numbers of the last one. */
+const NAMES = ['', 'One core', 'All cores', 'The GPU']
+function onward(result) {
+  const next = result && told && told < 3 ? told + 1 : 0
+  $('onward').hidden = !next
+  if (next) { $('onward').dataset.tour = next; put('onward', `Next story: ${NAMES[next].toLowerCase().replace('gpu', 'GPU')}`) }
+}
+
+const narrator = new Audio()
+let saying = ''
+/** What the program in the jar writes. */
+function output(lines) {
+  $('output').hidden = !jar || !lines.length
+  put('output', lines.join('\n'))
+}
+let later = 0
+const hush = () => { clearTimeout(later); narrator.pause() }
+function speak(key) {
+  if (key === saying) return
+  saying = key
+  if (!key) return // she finishes her sentence
+  clearTimeout(later)
+  const begin = () => {
+    hush()
+    if ($('voice').ariaPressed !== 'true') return
+    narrator.src = `/voice/${key}.wav`
+    narrator.play().catch(e => { if (e.name === 'NotAllowedError') say('Your browser blocked the voice. Allow sound for this page.') })
+  }
+  const left = narrator.paused || narrator.ended ? 0 : (narrator.duration || 8) - narrator.currentTime
+  if (left > 0) later = setTimeout(begin, Math.min(left + 0.2, 3) * 1000) // a line that began late may end
+  else begin()
+}
+
+function busy(load, faster) {
+  const one = (id, name, percent) => {
+    const p = $(id); p.style.setProperty('--busy', `${Math.max(0, percent)}%`)
+    const [value, label] = [p.children[0], p.children[1]], text = percent < 0 ? 'no reading' : `${percent}% busy`
+    if (value.textContent !== text) value.textContent = text
+    if (label.textContent !== name) label.textContent = name
+  }
+  one('cpu', /cpu/i.test(load.cpuName) ? `${load.cpuName}, ${load.cores} cores` : `CPU: ${load.cpuName}, ${load.cores} cores`, load.cpu)
+  one('gpu', /gpu/i.test(load.gpuName) ? load.gpuName : `GPU: ${load.gpuName}`, load.gpu)
+  put('speech', faster ? `the voice, ${faster.replace('× faster than she speaks', '× real time')}` : 'the narrator, on the CPU')
+}
+const put = (id, words) => { const text = words || ''; if ($(id).textContent !== text) $(id).textContent = text }
+
+/** Where a place of the picture is on the page. */
+function frame() {
+  const scale = Math.max(innerWidth / sky.width, innerHeight / sky.height), w = sky.width * scale, h = sky.height * scale
+  return { left: (innerWidth - w) / 2, top: (innerHeight - h) / 2, w, h }
+}
+
+function label(labels) {
+  const dots = devicePixelRatio || 1, f = frame()
+  if (names.width !== Math.round(innerWidth * dots)) names.width = Math.round(innerWidth * dots)
+  if (names.height !== Math.round(innerHeight * dots)) names.height = Math.round(innerHeight * dots)
+  ink.setTransform(dots, 0, 0, dots, 0, 0); ink.clearRect(0, 0, innerWidth, innerHeight)
+  ink.shadowColor = '#000'; ink.shadowBlur = 6
+  const taken = [] // no names under the boxes
+  for (const id of ['time', 'panel', 'result', 'found', 'tech', 'legend', 'caption', 'ways']) { const r = $(id).getBoundingClientRect(); if (r.width) taken.push({ x: r.x, y: r.y, w: r.width, h: r.height }) }
+  const free = (x, y, w, h) => !taken.some(t => x < t.x + t.w + 6 && t.x < x + w + 6 && y < t.y + t.h && t.y < y + h) && taken.push({ x, y, w, h })
+  for (const l of labels) { // the important ones come first, and nobody writes over them
+    let px = f.left + l.x * f.w
+    const py = f.top + l.y * f.h
+    if (l.kind === 'place') { // under its place, with what it does now
+      ink.textAlign = 'center'; ink.font = '600 15px system-ui, sans-serif'
+      let w = ink.measureText(l.text).width
+      ink.font = '13px system-ui, sans-serif'; w = Math.max(w, ink.measureText(l.about).width)
+      if (px > 0 && px < innerWidth) px = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, px)) // whole words at the edges
+      if (!free(px - w / 2, py, w, 36)) continue
+      ink.fillStyle = '#b4c1d3'; ink.fillText(l.about, px, py + 31)
+      ink.font = '600 15px system-ui, sans-serif'; ink.fillStyle = '#fff'; ink.fillText(l.text, px, py + 14)
+      continue
+    }
+    ink.textAlign = 'left'; ink.font = l.kind === 'famous' ? '12px system-ui, sans-serif' : '600 16px system-ui, sans-serif'
+    const mine = l.kind === 'mine', x = px + (mine ? 20 : 8), y = py + (mine ? -16 : 4)
+    if (!free(x, y - 13, ink.measureText(l.text).width, 17)) continue
+    ink.fillStyle = l.kind === 'famous' ? '#8f9db1' : '#fff'; ink.fillText(l.text, x, y)
+  }
+}
+
+function hear(news) {
+  if (news.picked) { found(news.found); return }
+  if (news.text && !code.value) { code.value = news.text; paint() }
+  if (!news.ready) {
+    if (news.problem) say('The universe did not start: ' + news.problem)
+    else { say('Preparing the GPU'); setTimeout(ask, 300) }
+    return
+  }
+  if (!started) { started = true; say('') }
+  if (news.soon) say(news.soon)
+  if (news.ran) { hush(); editing = false; told = 0; saying = ''; if (!news.soon) say(''); wanted.zoom = 1; found(null); $('run').disabled = $('open').disabled = $('start').disabled = false; document.activeElement?.blur() }
+  if (news.broken) { say(news.broken); $('run').disabled = $('open').disabled = $('start').disabled = false }
+}
+
+function say(text) { put('said', text) }
+function arrange() {
+  $('panel').hidden = !editing && !box; $('panel').classList.toggle('box', !editing)
+  document.body.classList.toggle('beside', !editing && box && !spot)
+  $('edit').ariaPressed = box; put('edit', jar ? 'Jar' : 'Method'); $('time').hidden = !running || editing; $('ways').hidden = editing; $('legend').hidden = !running || editing
+  $('tech').hidden = !$('found').hidden
+  if (editing) $('result').hidden = true; else if (shown) $('result').hidden = false
+  $('caption').hidden = editing
+  document.body.classList.toggle('editing', editing)
+  wanted.side = 0
+}
+/** @param which story, or 0 */
+const run = which => {
+  if (socket.readyState !== WebSocket.OPEN) return
+  $('run').disabled = !which; say(''); hush()
+  send({ run: code.value, tour: which, voice: $('voice').ariaPressed === 'true' })
+}
+$('run').onclick = () => run(0)
+for (const b of $('tours').querySelectorAll('button')) b.onclick = () => run(+b.dataset.tour)
+$('onward').onclick = () => run(+$('onward').dataset.tour)
+$('edit').onclick = () => { box = !box; arrange(); if (box) { place(); code.focus() } }
+
+// a jar that somebody throws: the page keeps it, and runs it only when somebody says so
+let jar = null
+async function thrown(file) {
+  if (!file) return
+  say(`Catching ${file.name}`); box = true; arrange()
+  try {
+    const answer = await fetch('/jar', { method: 'POST', body: file, headers: { 'X-Name': encodeURIComponent(file.name), 'Content-Type': 'application/java-archive' } })
+    if (!answer.ok) throw new Error(answer.status === 413 ? `${file.name} is too large, more than 300 MB` : `${file.name} did not arrive`)
+    const what = await answer.json()
+    if (what.broken) throw new Error(what.broken)
+    say(''); holds(what)
+  } catch (e) { say(e.message) }
+}
+function holds(what) {
+  jar = what
+  $('mine').hidden = $('intro').hidden = $('moments').hidden = !!jar; $('jar').hidden = !jar; $('theirs').hidden = !jar
+  put('holds', jar ? 'Your jar' : 'Your method')
+  if (jar) {
+    put('jarname', jar.name)
+    put('jarabout', `${jar.classes.toLocaleString('en')} classes, ${(jar.bytes / 1e6).toFixed(1)} MB. ${jar.main ? `Main class: ${jar.main}` : 'A library, without a main class.'}`)
+    $('start').hidden = $('with').hidden = !jar.main
+    put('care', jar.main ? 'To look inside loads its classes and runs none of its code. To run it starts the program on this computer, with your rights, so do that only with a jar that you trust.' : 'To look inside loads its classes and runs none of its code.')
+  }
+  place(); arrange()
+}
+const launch = how => { hush(); $('open').disabled = $('start').disabled = true; say(''); send({ jar: how, arguments: $('arguments').value }) }
+$('open').onclick = () => launch('look')
+$('start').onclick = () => launch('run')
+$('arguments').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) launch('run') })
+$('pick').onclick = () => $('file').click()
+$('file').onchange = () => { thrown($('file').files[0]); $('file').value = '' }
+$('back').onclick = () => { say(''); holds(null) }
+const files = e => [...(e.dataTransfer?.types || [])].includes('Files')
+addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); $('catch').hidden = false } })
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('catch').hidden = true })
+addEventListener('drop', e => { if (files(e)) { e.preventDefault(); $('catch').hidden = true; thrown(e.dataTransfer.files[0]) } })
+
+$('hide').onclick = () => { box = false; arrange(); $('edit').focus() }
+$('voice').onclick = () => {
+  const on = $('voice').ariaPressed !== 'true'
+  $('voice').ariaPressed = on; put('voice', on ? 'Voice on' : 'Voice off')
+  if (!on) hush()
+}
+
+// the box with the method goes where somebody puts it
+let spot = null, grabbed = null
+function place() {
+  const p = $('panel')
+  if (editing || !spot) { p.style.cssText = ''; return }
+  spot = { x: Math.max(4, Math.min(innerWidth - p.offsetWidth - 4, spot.x)), y: Math.max(4, Math.min(innerHeight - p.offsetHeight - 4, spot.y)) }
+  p.style.cssText = `left:${spot.x}px;top:${spot.y}px;right:auto;bottom:auto`
+}
+const grab = $('move')
+grab.addEventListener('pointerdown', e => { const r = $('panel').getBoundingClientRect(); grabbed = { x: e.clientX - r.x, y: e.clientY - r.y }; grab.setPointerCapture(e.pointerId) })
+grab.addEventListener('pointermove', e => { if (grabbed) { spot = { x: e.clientX - grabbed.x, y: e.clientY - grabbed.y }; place(); arrange() } })
+for (const end of ['pointerup', 'pointercancel']) grab.addEventListener(end, () => { grabbed = null })
+grab.addEventListener('dblclick', () => { spot = null; place(); arrange() })
+grab.addEventListener('keydown', e => {
+  const way = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key]
+  if (!way) return
+  e.preventDefault(); const r = $('panel').getBoundingClientRect(); spot = { x: r.x + way[0], y: r.y + way[1] }; place(); arrange()
+})
+addEventListener('resize', place)
+new ResizeObserver(() => document.body.style.setProperty('--floor', `${Math.max(88, $('ways').offsetHeight + 44)}px`)).observe($('ways')) // everything stands above the buttons
+$('again').onclick = () => { hush(); wanted.zoom = 1; found(null); send({ again: true }) }
+$('skip').onclick = () => { hush(); send({ skip: true }) }
+for (const b of $('moments').children) b.onclick = () => { wanted.zoom = 1; found(null); touched = -1e9; send({ close: true }); send({ moment: b.dataset.moment }) }
+$('done').onclick = () => send({ close: true })
+$('close').onclick = () => found(null)
+
+function found(star) {
+  $('found').hidden = !star
+  if (star && shown) send({ close: true })
+  if (!star) return
+  $('what').textContent = star.name.replace('::', '.')
+  $('which').textContent = `${star.what}, first seen after ${(star.at / 1e6).toFixed(3)} milliseconds`
+  $('lines').textContent = star.lines.join('\n')
+}
+
+const KINDS = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|\b(float|int|boolean|return|if|else)\b|(\b\d+\.?\d*f?\b)|(\b[a-zA-Z_]\w*(?=\s*\())/g
+function paint() {
+  const parts = []; let at = 0
+  for (const m of code.value.matchAll(KINDS)) {
+    parts.push(code.value.slice(at, m.index)); at = m.index + m[0].length
+    const s = document.createElement('span'); s.className = m[1] ? 'c' : m[2] ? 'k' : m[3] ? 'n' : 'f'; s.textContent = m[0]; parts.push(s)
+  }
+  parts.push(code.value.slice(at) + '\n'); $('colors').replaceChildren(...parts)
+}
+code.addEventListener('input', paint)
+addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && (editing || box) && !jar) { e.preventDefault(); run(0) }
+  if (e.key === 'Escape') { if (!$('found').hidden) found(null); else if (running) { box = false; arrange() } }
+})
+
+const fingers = new Map()
+sky.addEventListener('pointerdown', e => { sky.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, from: e }); moved = false; document.activeElement?.blur() })
+sky.addEventListener('pointermove', e => {
+  const before = fingers.get(e.pointerId)
+  if (!before) return
+  if (Math.hypot(e.clientX - before.from.clientX, e.clientY - before.from.clientY) > 4) moved = true
+  touched = performance.now()
+  if (fingers.size === 1) {
+    wanted.yaw -= (e.clientX - before.x) * 0.005
+    wanted.pitch = Math.max(-1.45, Math.min(1.45, wanted.pitch + (e.clientY - before.y) * 0.005))
+  } else {
+    const other = [...fingers].find(([id]) => id !== e.pointerId)[1], apart = (x, y) => Math.hypot(x - other.x, y - other.y)
+    zoom(apart(before.x, before.y) / Math.max(1, apart(e.clientX, e.clientY)))
+  }
+  before.x = e.clientX; before.y = e.clientY
+})
+sky.addEventListener('pointerup', e => {
+  if (fingers.size === 1 && !moved && running && !editing) { const f = frame(); touched = performance.now(); send({ pick: [(e.clientX - f.left) / f.w, (e.clientY - f.top) / f.h] }) }
+  fingers.delete(e.pointerId)
+})
+sky.addEventListener('pointercancel', e => fingers.delete(e.pointerId))
+const zoom = by => { wanted.zoom = Math.max(0.12, Math.min(3, wanted.zoom * by)); touched = performance.now() }
+sky.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.002)) }, { passive: false })
+
+connect()

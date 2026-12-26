@@ -1,0 +1,141 @@
+package demo.bigjarbang;
+
+import io.quarkus.websockets.next.CloseReason;
+import io.quarkus.websockets.next.OnClose;
+import io.quarkus.websockets.next.OnOpen;
+import io.quarkus.websockets.next.OnTextMessage;
+import io.quarkus.websockets.next.WebSocket;
+import io.quarkus.websockets.next.WebSocketConnection;
+import io.vertx.core.buffer.Buffer;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jboss.logging.Logger;
+import tools.jackson.databind.ObjectMapper;
+
+/** The page asks for one picture after the other, and sends methods. The newest page gets the universe. */
+@Singleton
+@WebSocket(path = "/sky")
+public class SkySocket {
+
+    private static final int MOVED = 4000; // tells the older page not to come back by itself
+    private static final Logger LOG = Logger.getLogger("BigJarBang");
+
+    /** One of them: a look, which asks for a picture; a method to run, and maybe a story to tell about it, with a voice; jar, "run" or "look", for the jar that was thrown last; again, to see the beginning again; skip, to go to the present; a moment, by its letter; close, for its numbers; or a place that somebody clicked. */
+    public record Wish(Universe.Look look, String run, Integer tour, Boolean voice, String jar, String arguments, Boolean again, Boolean skip, String moment, Boolean close, double[] pick) {
+    }
+
+    /** @param ready false while the kernels are compiled @param text the method that was run last @param ran the new JVM started @param broken why it did not @param soon what takes a moment */
+    public record News(boolean ready, String problem, String text, boolean ran, String broken, boolean picked, Universe.Found found, String soon) {
+    }
+
+    @Inject
+    Universe universe;
+    @Inject
+    ObjectMapper json;
+
+    @Inject
+    Narrator narrator;
+
+    private final AtomicInteger turns = new AtomicInteger();
+    private volatile WebSocketConnection page;
+
+    @OnOpen
+    void open(WebSocketConnection next) {
+        var before = page;
+        page = next;
+        if (before != null && before.isOpen()) {
+            before.close(new CloseReason(MOVED, "moved")).subscribe().with(done -> { }, failed -> { });
+        }
+        send(next, news(universe.text(), false, null));
+    }
+
+    @OnClose
+    void close(WebSocketConnection gone) {
+        if (page == gone) {
+            page = null;
+        }
+    }
+
+    @OnTextMessage
+    void wish(String text, WebSocketConnection from) throws Exception {
+        var wish = json.readValue(text, Wish.class);
+        if (!universe.ready()) {
+            send(from, news(null, false, null));
+        } else if (wish.look != null) {
+            show(from, universe.frame(wish.look));
+        } else if (wish.again != null) {
+            universe.again();
+        } else if (wish.skip != null) {
+            universe.skip();
+        } else if (wish.moment != null && wish.moment.length() == 1) {
+            universe.ask(wish.moment.charAt(0));
+        } else if (wish.close != null) {
+            universe.close();
+        } else if (wish.pick != null && wish.pick.length == 2) {
+            send(from, new News(true, "", null, false, null, true, universe.find(wish.pick[0], wish.pick[1]), null));
+        } else if (wish.run != null || wish.jar != null) {
+            Thread.ofVirtual().start(() -> run(wish, from)); // the pictures go on meanwhile
+        }
+    }
+
+    private void run(Wish wish, WebSocketConnection from) {
+        int turn = turns.incrementAndGet();
+        try {
+            int tour = wish.tour == null ? 0 : Math.clamp(wish.tour, 0, 3);
+            boolean voice = Boolean.TRUE.equals(wish.voice) && tour > 0;
+            String silent = null;
+            if (voice) { // before the JVM starts, because the CPU must be quiet then
+                try {
+                    narrator.prepare(tour, text -> {
+                        if (turns.get() == turn) {
+                            send(from, new News(true, "", null, false, null, false, null, text));
+                        }
+                    });
+                } catch (java.io.IOException e) {
+                    LOG.warn(e.getMessage());
+                    silent = e.getMessage() + ". You can read what she says.";
+                    voice = false;
+                }
+            }
+            if (turns.get() != turn) {
+                return; // somebody did not want to wait
+            }
+            if (wish.jar != null) {
+                universe.open(wish.jar.equals("run"), wish.arguments);
+            } else {
+                universe.run(wish.run, tour, voice);
+            }
+            send(from, new News(true, "", null, true, null, false, null, silent));
+        } catch (Yours.Broken e) {
+            send(from, news(null, false, e.getMessage()));
+        } catch (Exception e) {
+            LOG.error("The JVM did not start", e);
+            send(from, news(null, false, "The JVM did not start: " + e.getMessage()));
+        }
+    }
+
+    private News news(String text, boolean ran, String broken) {
+        return new News(universe.ready(), universe.problem(), text, ran, broken, false, null, null);
+    }
+
+    private void send(WebSocketConnection to, News news) {
+        if (to.isOpen()) {
+            try {
+                to.sendTextAndAwait(json.writeValueAsString(news));
+            } catch (RuntimeException e) { // the page left just now
+                LOG.debug("Nobody is there", e);
+            }
+        }
+    }
+
+    /** Words and pixels in one message, so that a name is never next to the wrong picture: length of the words, the words, the pixels. */
+    private void show(WebSocketConnection to, Universe.Picture picture) {
+        byte[] words = json.writeValueAsBytes(picture.scene());
+        try {
+            to.sendBinaryAndAwait(Buffer.buffer(4 + words.length + picture.pixels().length).appendInt(words.length).appendBytes(words).appendBytes(picture.pixels()));
+        } catch (RuntimeException e) { // the page left just now
+            LOG.debug("Nobody is there", e);
+        }
+    }
+}

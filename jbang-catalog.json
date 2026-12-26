@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "bigjarbang": {
+      "script-ref": "BigJarBang.java",
+      "description": "The first milliseconds of a JVM as a universe, with your method as a star. Quarkus, TornadoVM"
+    }
+  },
+  "templates": {}
+}
