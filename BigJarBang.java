@@ -18,8 +18,10 @@
 //SOURCES src/main/java/demo/bigjarbang/Eye.java
 //SOURCES src/main/java/demo/bigjarbang/Fall.java
 //SOURCES src/main/java/demo/bigjarbang/Grasp.java
-//SOURCES src/main/java/demo/bigjarbang/Hands.java
 //SOURCES src/main/java/demo/bigjarbang/HandSocket.java
+//SOURCES src/main/java/demo/bigjarbang/Hands.java
+//SOURCES src/main/java/demo/bigjarbang/HereSocket.java
+//SOURCES src/main/java/demo/bigjarbang/Leave.java
 //SOURCES src/main/java/demo/bigjarbang/Living.java
 //SOURCES src/main/java/demo/bigjarbang/Machine.java
 //SOURCES src/main/java/demo/bigjarbang/Main.java

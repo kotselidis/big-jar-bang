@@ -37,6 +37,8 @@ jbang bigjarbang@kotselidis/big-jar-bang
 
 When it is ready, the terminal says so: open http://localhost:8150. JBang fetches JDK 25 if you do not have it, and TornadoVM comes from Maven Central.
 
+To end it, close the page: a few seconds later the server stops too. Ctrl+C in the terminal works as well, and `KEEP=true` keeps the server running without a page.
+
 The narrator speaks at once, because most of her lines are part of the demo. Only a line with a number that was just measured is made on your computer. The network for that is a download of 164 MB, which goes on in the background when you first listen to her, and until it is there you can read those lines. It is kept in `~/.cache/big-jar-bang`. The networks that find your hands are 8 MB, when you use your hands for the first time.
 
 In a clone of this repository, `./run.sh` builds with Maven instead, and runs the tests. `PORT` changes the port, and `GPU_MEMORY` how much GPU memory the picture may use at most (2GB).
